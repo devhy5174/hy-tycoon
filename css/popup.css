@@ -7,8 +7,13 @@
   align-items: center;
   justify-content: center;
   background: rgba(43, 26, 14, 0.38);
-  padding: 18px;
+  /* safe-area: 노치·홈 인디케이터 영역 확보 */
+  padding: max(env(safe-area-inset-top, 0px), 14px)
+           max(env(safe-area-inset-right, 0px), 14px)
+           max(env(safe-area-inset-bottom, 0px), 14px)
+           max(env(safe-area-inset-left, 0px), 14px);
   touch-action: auto;
+  overflow-y: auto;
 }
 .overlay.hidden {
   display: none;
@@ -19,11 +24,14 @@
   border-radius: 26px;
   max-width: 400px;
   width: 100%;
-  max-height: calc(100dvh - 36px);
+  /* svh: 브라우저 주소바 제외한 실제 보이는 높이 기준 */
+  max-height: 85vh;
+  max-height: 85svh;
   overflow-y: auto;
   padding: 26px 26px 22px;
   text-align: center;
   box-shadow: 0 8px 0 rgba(58, 36, 23, 0.9);
+  flex-shrink: 0;
 }
 .card .badge {
   display: inline-block;
@@ -157,10 +165,13 @@
 }
 .rank-card {
   max-width: 420px;
-  max-height: calc(100dvh - 36px);
-  overflow-y: auto;
+  max-height: 85vh;
+  max-height: 85svh;
+  overflow: hidden;           /* 카드 자체는 스크롤 없음 */
   padding: 24px 22px 20px;
   position: relative;
+  display: flex;
+  flex-direction: column;
 }
 .rank-close {
   position: absolute;
@@ -188,13 +199,13 @@
   box-shadow: 0 1px 0 rgba(58, 36, 23, 0.85);
 }
 .rank-card h1 {
-  font-size: 32px;
-  margin: 8px 0 2px;
+  font-size: 28px;
+  margin: 4px 0 0;
 }
 .rank-title {
   color: #8a6a52;
-  font-size: 16px;
-  margin: 0 0 16px;
+  font-size: 15px;
+  margin: 0 0 10px;
 }
 .rank-row {
   display: flex;
@@ -293,10 +304,10 @@
   padding: 10px 16px;
 }
 .rank-note {
-  font-size: 13.5px;
+  font-size: 13px;
   color: #a98a6e;
-  line-height: 1.45;
-  margin: 0 0 14px;
+  line-height: 1.4;
+  margin: 0 0 10px;
 }
 
 /* ---------- 가게 전환 ---------- */
@@ -305,6 +316,9 @@
 }
 .shop-card {
   max-width: 420px;
+  max-height: 85vh;
+  max-height: 85svh;
+  overflow-y: auto;
   padding: 24px 22px 20px;
   position: relative;
 }
@@ -394,25 +408,57 @@
 }
 
 /* ---------- 랭킹 탭 ---------- */
+/* rank-card는 flex column: badge·h1·탭 고정, panel만 스크롤 */
+.rank-card .badge       { align-self: center; }
+.rank-card h1           { margin: 6px 0 10px; }
+.rank-card > .big-btn   { flex-shrink: 0; margin-top: 10px; }
+
 .rank-tabs {
-  display: flex; gap: 0; margin: 10px 0 0;
-  border-bottom: 3px solid #3a2417;
+  display: flex; gap: 4px;
+  background: #f3ead9; border: 2.5px solid #3a2417;
+  border-radius: 12px; padding: 4px;
+  flex-shrink: 0;
 }
 .rank-tab {
-  font-family: inherit; font-size: 15px; cursor: pointer; flex: 1;
-  background: #f3ead9; color: #8a6a52;
-  border: 3px solid #3a2417; border-bottom: none;
-  border-radius: 10px 10px 0 0; padding: 9px 0;
-  margin-bottom: -3px;
+  font-family: inherit; font-size: 14px; cursor: pointer; flex: 1;
+  background: transparent; color: #8a6a52;
+  border: none; border-radius: 9px; padding: 7px 0;
 }
-.rank-tab:first-child { border-right-width: 1.5px; border-radius: 10px 0 0 10px; }
-.rank-tab:last-child  { border-left-width:  1.5px; border-radius: 0 10px 10px 0; }
 .rank-tab.active {
-  background: #3a2417; color: #fff; font-size: 15px;
-  z-index: 1; position: relative;
+  background: #3a2417; color: #fff;
 }
-.rank-panel { padding-top: 14px; }
+.rank-panel { padding-top: 10px; flex: 1; overflow-y: auto; min-height: 0; }
 .rank-panel.hidden { display: none; }
+
+/* ---------- 내 기록 프로필 ---------- */
+.profile-header {
+  text-align: center; padding-bottom: 14px;
+  border-bottom: 2px solid #f0e8d8; margin-bottom: 14px;
+}
+.profile-nick-row {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  margin-bottom: 3px;
+}
+.profile-nick { font-size: 22px; }
+.profile-edit-btn {
+  font-family: inherit; cursor: pointer; font-size: 13px;
+  background: #fff; color: #3a2417;
+  border: 2px solid #c9b8a6; border-radius: 7px; padding: 3px 7px; line-height: 1;
+}
+.profile-edit-btn:active { transform: translateY(1px); }
+.profile-title-text { font-size: 13.5px; color: #8a6a52; margin-bottom: 10px; }
+.profile-header .nick-edit { margin-top: 10px; }
+.profile-stats {
+  display: grid; grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px; margin-bottom: 12px;
+}
+.profile-stat {
+  text-align: center; padding: 11px 4px 9px;
+  background: #fff; border: 2.5px solid #3a2417; border-radius: 14px;
+}
+.profile-stat-v { font-size: 20px; line-height: 1.2; color: #3a2417; }
+.profile-stat-k { font-size: 11.5px; color: #8a6a52; margin-top: 3px; }
+.profile-summary { font-size: 13px; color: #8a6a52; text-align: center; margin: 0 0 8px; }
 
 /* ---------- 전체 랭킹 목록 ---------- */
 .grank-list {
@@ -451,17 +497,31 @@
 
 @media (max-width: 480px) {
   .card {
-    padding: 20px 20px 16px;
+    padding: 18px 16px 14px;
+    border-radius: 20px;
+    max-height: 90svh;
+    max-height: 90vh;
   }
-  .card h1 {
-    font-size: 31px;
+  .card h1 { font-size: 29px; }
+  .card p.sub { margin-bottom: 10px; font-size: 14.5px; }
+  .steps { font-size: 14.5px; gap: 6px; margin-bottom: 12px; }
+  .big-btn { font-size: 19px; min-height: 50px; }
+  .ghost-btn { font-size: 15px; min-height: 44px; }
+  .rank-card {
+    padding: 18px 14px 14px;
+    max-height: 90svh;
+    max-height: 90vh;
   }
-  .card p.sub {
-    margin-bottom: 12px;
+  .shop-card {
+    padding: 18px 14px 14px;
+    max-height: 90svh;
+    max-height: 90vh;
   }
-  .steps {
-    font-size: 15px;
-    gap: 7px;
-    margin-bottom: 14px;
-  }
+  .stat-grid { gap: 7px; }
+  .stat-box { padding: 8px 6px 6px; }
+  .stat-box .v { font-size: 18px; }
+  .rank-row { padding: 10px 12px; }
+  .rank-name { font-size: 18px; }
+  .shop-row { padding: 10px 12px; }
+  .shop-name { font-size: 17px; }
 }

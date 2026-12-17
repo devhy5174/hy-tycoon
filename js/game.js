@@ -307,6 +307,7 @@ var PAD_ICON_PATHS = {
   donut: "M12 3a9 9 0 1 0 0 18A9 9 0 0 0 12 3z M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z",
   sushi: "M7 15a5 3 0 0 1 10 0H7z M7 15h10v1.5a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 16.5V15z M9 10c0-1.8 1.3-3 3-3s3 1.2 3 3",
   ramen: "M5 13h14 M5 13c0 3.5 3.1 6 7 6s7-2.5 7-6 M8 10c0-1.5 1-2.5 2-2.5 M12 10c0-1.5 1-2.5 2-2.5",
+  cake: "M12 3c-1.5 0-3 1-3 2.5V7H6a2 2 0 0 0-2 2v9h16V9a2 2 0 0 0-2-2h-3V5.5C15 4 13.5 3 12 3z M4 14h16 M9 7h6",
   table: "M3 8h18 M6 8v12 M18 8v12 M6 14.5h12",
   house: "M4 11.5 12 4l8 7.5 M6.5 9.8V20h11V9.8 M10.2 20v-4.8h3.6V20",
 };
@@ -409,6 +410,7 @@ function makeLabel(scaleX, scaleY) {
     new THREE.SpriteMaterial({
       map: tex,
       depthWrite: false,
+      depthTest: false,
       transparent: true,
     }),
   );
@@ -506,6 +508,26 @@ function makeBubble() {
       ctx.bezierCurveTo(128, 54, 134, 46, 144, 40);
       ctx.bezierCurveTo(168, 26, 186, 66, 128, 108);
       ctx.fill();
+    } else if (G.theme.stackShape === "cakePlate") {
+      /* 케이크 아이콘 — 접시 + 조각 케이크 + 토핑 */
+      var cakeC = ["#fce4ec","#8b4513","#fff3c4","#c5e8b0","#ffc9d6","#ffd23e","#fff3c4"][Math.min(G.menuTier,6)];
+      var tpC   = ["#e33e5a","#3b2412","#ffa62b","#58b368","#ff6b8a","#ffffff","#e33e2b"][Math.min(G.menuTier,6)];
+      /* 접시 */
+      ctx.fillStyle="#ffeef5"; ctx.beginPath(); ctx.ellipse(90,82,36,20,0,0,Math.PI*2); ctx.fill();
+      ctx.lineWidth=4; ctx.strokeStyle="#3a2417"; ctx.stroke();
+      /* 케이크 조각 (부채꼴) */
+      ctx.fillStyle=cakeC;
+      ctx.beginPath(); ctx.moveTo(90,82); ctx.arc(90,82,28,-0.6,0.6); ctx.closePath(); ctx.fill();
+      ctx.lineWidth=3; ctx.strokeStyle="#3a2417"; ctx.stroke();
+      /* 크림 층 */
+      ctx.fillStyle="#ffffff"; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(90+28*Math.cos(-0.6),82+28*Math.sin(-0.6));
+      ctx.arc(90,82,22,-0.6,0.6); ctx.stroke();
+      /* 토핑 */
+      ctx.fillStyle=tpC; ctx.beginPath(); ctx.arc(90+22*Math.cos(0),82+22*Math.sin(0)-4,7,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle=BUBBLE_TITLE; ctx.textAlign="left"; ctx.textBaseline="middle";
+      ctx.font="800 56px 'Noto Sans KR', 'Apple SD Gothic Neo', sans-serif";
+      ctx.fillText("×"+n, 140, 74);
     } else if (G.theme.stackShape === "ramenBowl") {
       /* 라멘 아이콘 — 그릇 + 국물 + 면 */
       var soupC = ["#8a5a2b","#d9a441","#f3e5c3","#c22e1f","#6b4a2f","#ffc93e","#ffd23e"][Math.min(G.menuTier,6)];
@@ -993,7 +1015,27 @@ function posterTexture() {
   ctx.strokeStyle = "#3a2417";
   rr(ctx, 10, 10, 364, 300, 22);
   ctx.stroke();
-  if (G.theme.stackShape === "ramenBowl") {
+  if (G.theme.stackShape === "cakePlate") {
+    /* 원형 케이크 */
+    ctx.fillStyle="#ffeef5"; ctx.beginPath(); ctx.arc(192,152,88,0,Math.PI*2); ctx.fill();
+    ctx.lineWidth=7; ctx.strokeStyle="#3a2417"; ctx.stroke();
+    ctx.fillStyle="#fff0f3"; ctx.beginPath(); ctx.arc(192,152,72,0,Math.PI*2); ctx.fill();
+    /* 프로스팅 방울 */
+    for(var fw=0;fw<10;fw++){
+      var fa=fw/10*Math.PI*2;
+      ctx.fillStyle="#ffffff";
+      ctx.beginPath(); ctx.arc(192+Math.cos(fa)*72,152+Math.sin(fa)*72,9,0,Math.PI*2); ctx.fill();
+    }
+    /* 딸기 */
+    ctx.fillStyle="#e33e5a"; ctx.beginPath(); ctx.ellipse(192,142,16,13,0,0,Math.PI*2); ctx.fill();
+    ctx.lineWidth=3; ctx.strokeStyle="#3a2417"; ctx.stroke();
+    ctx.fillStyle="#58b368"; ctx.beginPath(); ctx.ellipse(192,130,5,7,0,0,Math.PI*2); ctx.fill();
+    /* 작은 꽃 장식 */
+    [[225,135],[162,148],[215,168]].forEach(function(p){
+      ctx.fillStyle="#ff9eb5"; ctx.beginPath(); ctx.arc(p[0],p[1],8,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle="#ffffff"; ctx.beginPath(); ctx.arc(p[0],p[1],3,0,Math.PI*2); ctx.fill();
+    });
+  } else if (G.theme.stackShape === "ramenBowl") {
     /* 라멘 그릇 일러스트 */
     ctx.fillStyle="#2e4a6b";
     ctx.beginPath(); ctx.ellipse(192,195,100,58,0,0,Math.PI); ctx.closePath(); ctx.fill();
@@ -1203,23 +1245,27 @@ function buildEnvironment() {
     0,
     C.wallTrim,
   );
+  /* 벽 평면 데칼 공통 옵션 — polygonOffset으로 벽과 같은 z에서도 항상 앞에 렌더 */
+  function wallDecal(geo, map) {
+    return new THREE.MeshBasicMaterial({
+      map: map, polygonOffset: true,
+      polygonOffsetFactor: -1, polygonOffsetUnits: -1
+    });
+  }
   /* 간판 */
   var sign = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.0, 1.25),
-    new THREE.MeshBasicMaterial({ map: signTexture() }),
+    new THREE.PlaneGeometry(5.0, 1.25), wallDecal(null, signTexture())
   );
   sign.position.set(-1.3, 2.42, -5.16);
   worldGroup.add(sign);
   /* 메뉴판 */
   menuMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.9, 1.58),
-    new THREE.MeshBasicMaterial({ map: menuTexture() }),
+    new THREE.PlaneGeometry(1.9, 1.58), wallDecal(null, menuTexture())
   );
   menuMesh.position.set(3.4, 1.85, -5.16);
   worldGroup.add(menuMesh);
   var menu2 = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.9, 1.58),
-    new THREE.MeshBasicMaterial({ map: posterTexture() }),
+    new THREE.PlaneGeometry(1.9, 1.58), wallDecal(null, posterTexture())
   );
   menu2.position.set(5.6, 1.85, -5.16);
   worldGroup.add(menu2);
@@ -1382,7 +1428,23 @@ function buildKitchen() {
   box(k, 5.6, 1.0, 1.15, -3.1, 0.5, -4.35, C.counter);
   box(k, 5.8, 0.14, 1.35, -3.1, 1.06, -4.35, 0xfffbf0);
   box(k, 5.6, 0.3, 0.06, -3.1, 0.72, -3.76, C.accent2);
-  if (G.theme.stackShape === "ramenBowl") {
+  if (G.theme.stackShape === "cakePlate") {
+    /* 디저트 — 케이크 진열 케이스 */
+    box(k, 1.9, 0.8, 0.95, -4.6, 1.5, -4.45, 0xfff0f5, 0.12); /* 유리 케이스 */
+    box(k, 2.1, 0.07, 1.05, -4.6, 1.935, -4.45, 0xe85d75); /* 상단 핑크 테두리 */
+    box(k, 2.1, 0.07, 1.05, -4.6, 1.065, -4.45, 0xe85d75); /* 하단 핑크 테두리 */
+    box(k, 0.07, 0.8, 1.0,  -5.6, 1.5, -4.45, 0xe85d75); /* 왼쪽 판 */
+    /* 미니 케이크 조각 3개 */
+    var cakeColors = [0xfff0f3, 0x8b4513, 0xa8d5a2];
+    for (var i = 0; i < 3; i++) {
+      var cg = new THREE.Group();
+      cyl(cg, 0.1, 0.12, 0.028, 0, 0, 0, 0xffffff, 18); /* 접시 */
+      cyl(cg, 0.08, 0.08, 0.1, 0, 0.064, 0, cakeColors[i], 14); /* 케이크 */
+      sph(cg, 0.04, 0.05, 0.14, 0, [0xe33e5a,0x3b2412,0x58b368][i]); /* 토핑 */
+      cg.position.set(-5.3 + i * 0.55, 1.46, -3.98);
+      k.add(cg); grillItems.push(cg);
+    }
+  } else if (G.theme.stackShape === "ramenBowl") {
     /* 라멘 — 대형 육수 솥 + 화구 */
     cyl(k, 0.42, 0.38, 0.55, -4.9, 1.38, -4.45, 0x3a3a3a, 20); /* 육수 솥 */
     cyl(k, 0.44, 0.44, 0.06, -4.9, 1.69, -4.45, 0x222222, 20); /* 솥 뚜껑 */
@@ -1407,8 +1469,8 @@ function buildKitchen() {
   } else if (G.theme.stackShape === "sushiTray") {
     /* 스시 — 얼음 쇼케이스 */
     box(k, 1.9, 0.6, 0.95, -4.6, 1.42, -4.45, 0xd6ecff, 0.15); /* 유리 케이스 */
-    box(k, 2.1, 0.07, 1.05, -4.6, 1.75, -4.45, 0x2e4a6b); /* 상단 테두리 */
-    box(k, 2.1, 0.07, 1.05, -4.6, 1.14, -4.45, 0x2e4a6b); /* 하단 테두리 */
+    box(k, 2.1, 0.07, 1.05, -4.6, 1.755, -4.45, 0x2e4a6b); /* 상단 테두리 */
+    box(k, 2.1, 0.07, 1.05, -4.6, 1.085, -4.45, 0x2e4a6b); /* 하단 테두리 */
     box(k, 0.07, 0.6, 1.0,  -5.6, 1.42, -4.45, 0x2e4a6b); /* 왼쪽 판 */
     /* 케이스 안 미니 스시 */
     var fishC = [0xff9e7a, 0xe33e5a, 0xffb3a0];
@@ -1422,8 +1484,8 @@ function buildKitchen() {
   } else if (G.theme.stackShape === "donut") {
     /* 도넛 유리 진열대 */
     box(k, 1.9, 0.9, 0.95, -4.6, 1.6, -4.45, 0xf5e6ff, 0.2);
-    box(k, 2.1, 0.07, 1.05, -4.6, 2.07, -4.45, 0xa855f7);
-    box(k, 2.1, 0.07, 1.05, -4.6, 1.17, -4.45, 0xa855f7);
+    box(k, 2.1, 0.07, 1.05, -4.6, 2.085, -4.45, 0xa855f7);
+    box(k, 2.1, 0.07, 1.05, -4.6, 1.115, -4.45, 0xa855f7);
     box(k, 0.07, 0.9, 1.0, -5.6, 1.6, -4.45, 0xa855f7);
     var dColors = [0xffd23e, 0xff9eb5, 0xc77dff];
     for (var i = 0; i < 3; i++) {
@@ -1569,6 +1631,12 @@ function buildSideStation() {
   box(g, 1.9, 1.0, 1.15, 0.95, 0.5, -4.35, C.sideStation);
   box(g, 2.05, 0.14, 1.35, 0.95, 1.06, -4.35, 0xfffbf0);
   if (G.theme.stackShape === "sushiTray") {
+    box(g, 0.88, 0.7, 0.8, 0.95, 1.46, -4.5, 0xe8e8e8);  /* 에스프레소 머신 */
+    box(g, 0.65, 0.18, 0.06, 0.95, 1.65, -4.08, 0xffffff); /* 패널 */
+    cyl(g, 0.08, 0.1, 0.22, 0.75, 1.14, -4.08, 0xffffff, 12); /* 커피컵 */
+    cyl(g, 0.085, 0.085, 0.015, 0.75, 1.255, -4.08, 0x8a5a3b, 12); /* 커피 표면 */
+    cyl(g, 0.04, 0.04, 0.3, 0.95, 1.52, -4.08, 0x888888, 8); /* 스팀 완드 */
+  } else if (G.theme.stackShape === "ramenBowl") {
     box(g, 0.85, 0.65, 0.8, 0.95, 1.43, -4.5, 0x2e2e2e); /* 물 디스펜서 */
     box(g, 0.65, 0.18, 0.06, 0.95, 1.6, -4.08, 0xd6ecff); /* 패널 */
     cyl(g, 0.08, 0.08, 0.26, 0.95, 1.14, -4.08, 0xd6ecff, 10); /* 물컵 */
@@ -2938,7 +3006,7 @@ function finishExpansion(level, silent) {
   if (level >= 4 && level % 2 === 0) {
     var poster = new THREE.Mesh(
       new THREE.PlaneGeometry(1.9, 1.58),
-      new THREE.MeshBasicMaterial({ map: posterTexture() }),
+      new THREE.MeshBasicMaterial({ map: posterTexture(), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
     );
     poster.position.set(east - 1.15, 1.85, -5.16);
     worldGroup.add(poster);
@@ -2946,7 +3014,7 @@ function finishExpansion(level, silent) {
   if (level >= 3 && level % 2 === 1) {
     var posterW = new THREE.Mesh(
       new THREE.PlaneGeometry(1.9, 1.58),
-      new THREE.MeshBasicMaterial({ map: posterTexture() }),
+      new THREE.MeshBasicMaterial({ map: posterTexture(), polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })
     );
     posterW.rotation.y = Math.PI / 2;
     posterW.position.set(-6.56, 1.85, south - 1.15);
@@ -3822,11 +3890,11 @@ function applyThemeUI() {
     theme.stackShape === "sushiTray" ? "" : "none";
   document.getElementById("carryRamenIco").style.display =
     theme.stackShape === "ramenBowl" ? "" : "none";
+  document.getElementById("carryCakeIco").style.display =
+    theme.stackShape === "cakePlate" ? "" : "none";
   document.getElementById("startTitleFood").textContent = theme.foodName;
   document.getElementById("step1Text").textContent =
     "주방에 가면 " + theme.foodName + "가 머리 위에 쌓여요";
-  document.getElementById("statServedLabel").textContent =
-    "서빙한 " + theme.foodName;
   G.objective = ""; /* 가이드 문구를 새 테마로 다시 쓰게 한다 */
 }
 /* 가게 상태 하나를 월드로 펼친다 (첫 로드와 가게 전환 공용) */
@@ -4055,32 +4123,13 @@ function applyNickname(raw) {
 }
 function renderRank() {
   profile.bestLevel = Math.max(profile.bestLevel, G.level);
-  document.getElementById("rankTitle").textContent = rankTitleFor(G.level);
   document.getElementById("rankName").textContent = displayNickname();
-  document.getElementById("rankSub").textContent =
-    G.theme.name +
-    " Lv." +
-    G.level +
-    " · " +
-    menuTierInfo(G.theme, G.menuTier).name +
-    " · 가게 " +
-    Object.keys(SHOPS).length +
-    "곳";
+  document.getElementById("rankTitle").textContent = rankTitleFor(G.level);
   document.getElementById("rankSales").textContent = fmtNum(profile.totalSales);
-  document.getElementById("statLevel").textContent = "Lv." + G.level;
+  document.getElementById("statShops").textContent = Object.keys(SHOPS).length + "개";
   document.getElementById("statBest").textContent = "Lv." + profile.bestLevel;
-  document.getElementById("statServed").textContent =
-    fmtNum(profile.totalServed) + "개";
-  document.getElementById("statMoney").textContent = fmtNum(G.money);
-  document.getElementById("statStaff").textContent =
-    G.employees.length + " / " + maxEmployees() + "명";
-  document.getElementById("statExpand").textContent =
-    (G.expansion === 0 ? "기본" : G.expansion + "차") +
-    " · " +
-    tableCount() +
-    "/" +
-    maxTables() +
-    "개";
+  document.getElementById("profileSummary").textContent =
+    "서빙 " + fmtNum(profile.totalServed) + "개 · 직원 " + G.employees.length + "명";
   rankNickInput.value = profile.nickname;
 }
 /* ── 전체 랭킹 (가짜 데이터 — Supabase 연결 후 여기만 교체) ── */
@@ -4159,8 +4208,15 @@ document.getElementById("tabGlobal").addEventListener("click",   function() { _s
 rankOverlay.addEventListener("click", function (e) {
   if (e.target === rankOverlay) closeRank();
 });
+/* 닉네임 편집 버튼 — 클릭 시 입력창 토글 */
+document.getElementById("rankNickEditBtn").addEventListener("click", function () {
+  var box = document.getElementById("rankNickEditBox");
+  box.classList.toggle("hidden");
+  if (!box.classList.contains("hidden")) rankNickInput.focus();
+});
 document.getElementById("rankNickSave").addEventListener("click", function () {
   if (applyNickname(rankNickInput.value)) {
+    document.getElementById("rankNickEditBox").classList.add("hidden");
     renderRank();
     toast("닉네임이 바뀌었어요", displayNickname() + " 사장님");
     playSound("happy");
@@ -4196,6 +4252,8 @@ var SHOP_ICON_SVG = {
     '<svg viewBox="0 0 24 24" fill="none" stroke="#3a2417" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 15a5 3 0 0 1 10 0H7z"/><path d="M7 15h10v1.5a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 16.5V15z"/><path d="M9 10c0-1.8 1.3-3 3-3s3 1.2 3 3"/></svg>',
   ramenBowl:
     '<svg viewBox="0 0 24 24" fill="none" stroke="#3a2417" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13h14"/><path d="M5 13c0 3.5 3.1 6 7 6s7-2.5 7-6"/><path d="M8 10c0-1.5 1-2.5 2-2.5M13 10c0-1.5 1-2.5 2-2.5"/></svg>',
+  cakePlate:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="#3a2417" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c-1.5 0-3 1-3 2.5V7H6a2 2 0 0 0-2 2v9h16V9a2 2 0 0 0-2-2h-3V5.5C15 4 13.5 3 12 3z"/><path d="M4 14h16"/></svg>',
 };
 function renderShopList() {
   /* 현재 가게 스냅샷을 최신으로 맞춰 자동 수익 계산이 정확하게 */

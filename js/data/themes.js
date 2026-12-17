@@ -143,6 +143,34 @@ export var THEMES = [
     unlock:null, /* 테스트용 — 나중에 { type:"expansion", shop:"sushi", value:4 } 로 변경 */
     stackSpacing:0.22,
     sideItem:{ cupColor:0xd6ecff, lidColor:0xffffff, bandColor:0x9fd4ff, noStraw:true }
+  },
+  {
+    id:"dessert", name:"디저트 카페", foodName:"케이크",
+    stackShape:"cakePlate", menuPadIcon:"cake", startMoney:110,
+    signTitle:"HY CAFÉ", signSub:"★ 달콤한 디저트 카페 ★", posterText:"달달해!",
+    colors:{
+      sky:0xfce7f3, floorTones:["#fce4ec","#f8d7e3","#fde8ef","#f4cedb"],
+      floorLine:"rgba(200,100,120,.3)", floorBase:0xe8b4be,
+      wall:0xfff9fb, wallWest:0xfff5f8, wallTrim:0xe85d75,
+      counter:0xe85d75, accent:0xe85d75, accent2:0xffd23e,
+      tableEdge:0xf9a8b8, chair:0xfff0f5,
+      pad:0xc0497d, padExpand:0x7c5cbf, padTable:0xd97b2f,
+      uniform:{ shirt:0xffffff, apron:0xf9a8b8, hat:0xe85d75 },
+      cookApron:0xe85d75, sideStation:0xffeef5, chip:"#fce7f3"
+    },
+    menuTiers:[
+      { name:"딸기 케이크",   short:"딸기",   price:26 },
+      { name:"초코 케이크",   short:"초코",   price:40 },
+      { name:"치즈케이크",    short:"치즈",   price:60 },
+      { name:"말차 케이크",   short:"말차",   price:90 },
+      { name:"무지개 케이크", short:"무지개", price:135 },
+      { name:"골드 케이크",   short:"골드",   price:202 },
+      { name:"왕관 케이크",   short:"왕관",   price:303 }
+    ],
+    menuCosts:[320,920,2100,4600,10000,21000,46000],
+    unlock:null, /* 테스트용 — 나중에 { type:"expansion", shop:"ramen", value:4 } 로 변경 */
+    stackSpacing:0.21,
+    sideItem:{ cupColor:0xffffff, lidColor:0xffeef5, bandColor:0xf9a8b8, noStraw:true }
   }
 ];
 

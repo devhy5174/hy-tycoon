@@ -215,6 +215,28 @@
   background: #f7d774;
   border-radius: 2px;
 }
+.cake-ico {
+  width: 24px; height: 20px; border-radius: 4px 4px 6px 6px; flex: none; position: relative;
+  background: #fce4ec;
+  border: 3px solid #3a2417;
+  box-shadow: 0 2px 0 rgba(58,36,23,.7);
+}
+.cake-ico::before {
+  content: "";
+  position: absolute; top: -7px; left: 50%;
+  transform: translateX(-50%);
+  width: 10px; height: 7px; border-radius: 999px 999px 0 0;
+  background: #fce4ec;
+  border: 3px solid #3a2417; border-bottom: none;
+}
+.cake-ico::after {
+  content: "";
+  position: absolute; top: 4px; left: 50%;
+  transform: translateX(-50%);
+  width: 16px; height: 3px;
+  background: #ffffff;
+  border-radius: 2px;
+}
 .new-dot {
   position: absolute;
   top: -7px;

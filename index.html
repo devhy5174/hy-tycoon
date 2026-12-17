@@ -99,6 +99,7 @@
         <span class="donut-ico" id="carryDonutIco" style="display: none"></span>
         <span class="sushi-ico" id="carrySushiIco" style="display: none"></span>
         <span class="ramen-ico" id="carryRamenIco" style="display: none"></span>
+        <span class="cake-ico" id="carryCakeIco" style="display: none"></span>
         <span id="carryNum">0 / 5</span>
       </div>
       <div id="toast"></div>
@@ -179,29 +180,37 @@
 
         <!-- 내 기록 패널 -->
         <div class="rank-panel" id="panelMyRecord">
-          <p class="rank-title" id="rankTitle">새내기 사장</p>
-          <div class="rank-row">
-            <div class="rank-no">1</div>
-            <div class="rank-who">
-              <div class="rank-name" id="rankName">버거사장</div>
-              <div class="rank-sub" id="rankSub">Lv.1 · 버거</div>
+          <!-- 프로필 헤더 -->
+          <div class="profile-header">
+            <div class="profile-nick-row">
+              <span class="profile-nick" id="rankName">버거사장</span>
+              <button class="profile-edit-btn" id="rankNickEditBtn" aria-label="닉네임 변경">✏</button>
             </div>
-            <div class="rank-score"><b id="rankSales">0</b><span>누적 매출</span></div>
+            <div class="profile-title-text" id="rankTitle">새내기 사장</div>
+            <div class="nick-edit hidden" id="rankNickEditBox">
+              <input class="nick-input" id="rankNickInput" type="text" maxlength="12"
+                placeholder="새 닉네임" autocomplete="off" enterkeyhint="done" aria-label="닉네임 변경"/>
+              <button class="ghost-btn" id="rankNickSave">변경</button>
+            </div>
           </div>
-          <div class="stat-grid">
-            <div class="stat-box"><div class="k">현재 레벨</div><div class="v" id="statLevel">Lv.1</div></div>
-            <div class="stat-box"><div class="k">최고 레벨</div><div class="v" id="statBest">Lv.1</div></div>
-            <div class="stat-box"><div class="k" id="statServedLabel">서빙한 버거</div><div class="v" id="statServed">0개</div></div>
-            <div class="stat-box"><div class="k">보유 돈</div><div class="v" id="statMoney">0</div></div>
-            <div class="stat-box"><div class="k">직원</div><div class="v" id="statStaff">0명</div></div>
-            <div class="stat-box"><div class="k">매장 · 테이블</div><div class="v" id="statExpand">기본 · 2/4개</div></div>
+          <!-- 핵심 숫자 3개 -->
+          <div class="profile-stats">
+            <div class="profile-stat">
+              <div class="profile-stat-v" id="rankSales">0</div>
+              <div class="profile-stat-k">누적 매출</div>
+            </div>
+            <div class="profile-stat">
+              <div class="profile-stat-v" id="statShops">1</div>
+              <div class="profile-stat-k">연 가게 수</div>
+            </div>
+            <div class="profile-stat">
+              <div class="profile-stat-v" id="statBest">Lv.1</div>
+              <div class="profile-stat-k">최고 레벨</div>
+            </div>
           </div>
-          <div class="nick-edit">
-            <input class="nick-input" id="rankNickInput" type="text" maxlength="12"
-              placeholder="닉네임 변경" autocomplete="off" enterkeyhint="done" aria-label="닉네임 변경"/>
-            <button class="ghost-btn" id="rankNickSave">변경</button>
-          </div>
-          <p class="rank-note">전체 랭킹 탭에서 다른 사장님들과 순위를 비교해 보세요. (현재 샘플 데이터)</p>
+          <!-- 요약 한 줄 -->
+          <p class="profile-summary" id="profileSummary">서빙 0개 · 직원 0명</p>
+          <p class="rank-note">전체 랭킹은 서버 연결 후 열려요</p>
         </div>
 
         <!-- 전체 랭킹 패널 -->

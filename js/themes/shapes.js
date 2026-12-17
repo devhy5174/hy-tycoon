@@ -390,6 +390,7 @@ export function makeFood(theme, tier) {
   if (theme.stackShape === "donut") return makeDonut(tier);
   if (theme.stackShape === "sushiTray") return makeSushiTray(tier);
   if (theme.stackShape === "ramenBowl") return makeRamenBowl(tier);
+  if (theme.stackShape === "cakePlate") return makeCakePlate(tier);
   return makeBurger(tier);
 }
 export function makeSideItem(theme) {
@@ -397,6 +398,7 @@ export function makeSideItem(theme) {
   if (theme.stackShape === "donut") return makeDonutMilk();
   if (theme.stackShape === "sushiTray") return makeGreenTea();
   if (theme.stackShape === "ramenBowl") return makeWaterCup();
+  if (theme.stackShape === "cakePlate") return makeCoffee();
   return makeFries();
 }
 /* ── 스시 테마 ─────────────────────────────────── */
@@ -497,23 +499,26 @@ function makeSushiTray(tier) {
 
 function makeGreenTea() {
   var g = new THREE.Group();
-  _cyl(g, 0.13, 0.1, 0.26, 0, 0.13, 0, 0x2e4a3f, 16);    /* 컵 (짙은 초록) */
+  _cyl(g, 0.13, 0.1, 0.26, 0, 0.13, 0, 0x2e4a3f, 16); /* 컵 (짙은 초록) */
   _cyl(g, 0.115, 0.115, 0.02, 0, 0.255, 0, 0x9fd66e, 16); /* 차 표면 */
-  _cyl(g, 0.132, 0.12, 0.05, 0, 0.2, 0, 0xf5f0e0, 16);    /* 흰 띠 */
+  _cyl(g, 0.132, 0.12, 0.05, 0, 0.2, 0, 0xf5f0e0, 16); /* 흰 띠 */
   /* 김 — 반투명 구 두 개 */
   var s1 = _sph(g, 0.035, -0.03, 0.34, 0, 0xffffff, 1, 1.4, 1);
-  var s2 = _sph(g, 0.028,  0.04, 0.42, 0.02, 0xffffff, 1, 1.4, 1);
-  s1.material = s1.material.clone(); s1.material.transparent = true; s1.material.opacity = 0.45;
-  s2.material = s2.material.clone(); s2.material.transparent = true; s2.material.opacity = 0.35;
+  var s2 = _sph(g, 0.028, 0.04, 0.42, 0.02, 0xffffff, 1, 1.4, 1);
+  s1.material = s1.material.clone();
+  s1.material.transparent = true;
+  s1.material.opacity = 0.45;
+  s2.material = s2.material.clone();
+  s2.material.transparent = true;
+  s2.material.opacity = 0.35;
   return g;
 }
 
 /* ── 라멘 테마 ─────────────────────────────────── */
-/* 티어: 쇼유 → 미소 → 돈코츠 → 매운라멘 → 트러플 → 골드 → 왕관 */
+/* 티어: 쇼유(튀김) → 미소(옥수수·버터) → 돈코츠(돈까스) → 매운(고추)
+   → 트러플(버섯) → 골드(골드어묵) → 왕관 */
 var RAMEN_SOUP_COLORS = [
-  0x8a5a2b /* 쇼유 (간장) */, 0xd9a441 /* 미소 (된장) */,
-  0xf3e5c3 /* 돈코츠 (뽀얀 국물) */, 0xc22e1f /* 매운라멘 */,
-  0x6b4a2f /* 트러플 */, 0xffc93e /* 골드 */, 0xffd23e /* 왕관 */,
+  0x8a5a2b, 0xd9a441, 0xf3e5c3, 0xc22e1f, 0x6b4a2f, 0xffc93e, 0xffd23e,
 ];
 var RAMEN_BOWL_COLORS = [
   0x2e4a6b, 0x2e4a6b, 0xc22e1f, 0x1e2b26, 0x3b2f4a, 0xffc93e, 0xfff3c4,
@@ -525,73 +530,192 @@ function makeRamenBowl(tier) {
   var bowlColor = RAMEN_BOWL_COLORS[tier];
   var soupColor = RAMEN_SOUP_COLORS[tier];
 
-  /* 그릇 — 아래 좁고 위 넓게, 굽(받침) 포함 */
-  _cyl(g, 0.16, 0.13, 0.05, 0, 0.025, 0, bowlColor, 20); /* 굽 */
-  _cyl(g, 0.34, 0.17, 0.2, 0, 0.15, 0, bowlColor, 24); /* 그릇 몸통 */
-  _cyl(g, 0.345, 0.345, 0.025, 0, 0.245, 0, 0xffffff, 24); /* 흰 테두리 */
+  /* 그릇 */
+  _cyl(g, 0.16, 0.13, 0.05, 0, 0.025, 0, bowlColor, 20);
+  _cyl(g, 0.34, 0.17, 0.2, 0, 0.15, 0, bowlColor, 24);
+  _cyl(g, 0.345, 0.345, 0.025, 0, 0.245, 0, 0xffffff, 24);
 
-  /* 국물 표면 */
+  /* 국물 + 면 */
   _cyl(g, 0.3, 0.3, 0.02, 0, 0.24, 0, soupColor, 24);
-
-  /* 면 — 국물 위에 살짝 솟은 노란 덩어리 */
-  var noodle = _sph(g, 0.17, -0.05, 0.255, 0.03, 0xf7d774, 1.15, 0.32, 1);
-  /* 면 가닥 느낌 — 얇은 토러스 두 개 */
-  var strand1 = new THREE.Mesh(
+  _sph(g, 0.17, -0.05, 0.255, 0.03, 0xf7d774, 1.15, 0.32, 1);
+  var strand = new THREE.Mesh(
     new THREE.TorusGeometry(0.11, 0.018, 8, 24),
     _mat(0xfbe38e, 0.6),
   );
-  strand1.rotation.x = Math.PI / 2;
-  strand1.position.set(-0.05, 0.285, 0.03);
-  g.add(strand1);
-  var strand2 = new THREE.Mesh(
-    new THREE.TorusGeometry(0.07, 0.016, 8, 20),
-    _mat(0xfbe38e, 0.6),
-  );
-  strand2.rotation.x = Math.PI / 2;
-  strand2.position.set(-0.02, 0.3, 0.06);
-  g.add(strand2);
+  strand.rotation.x = Math.PI / 2;
+  strand.position.set(-0.05, 0.285, 0.03);
+  g.add(strand);
 
-  /* 차슈 — 동그란 고기 두 점 */
-  _cyl(g, 0.085, 0.085, 0.025, 0.16, 0.26, -0.1, 0xb56a4a, 16);
-  _cyl(g, 0.06, 0.06, 0.028, 0.16, 0.262, -0.1, 0xd99a72, 14);
-
-  /* 반숙 달걀 — 흰자 + 노른자 */
-  var egg = _sph(g, 0.07, 0.14, 0.27, 0.13, 0xffffff, 1, 0.75, 1);
-  _sph(g, 0.038, 0.14, 0.305, 0.13, 0xffa62b, 1, 0.6, 1);
-
-  /* 파 송송 */
-  for (var i = 0; i < 5; i++) {
-    var pa = (i / 5) * Math.PI * 2 + 0.5;
+  /* 반숙 달걀 + 파 (공통) */
+  _sph(g, 0.07, 0.15, 0.27, 0.14, 0xffffff, 1, 0.75, 1);
+  _sph(g, 0.038, 0.15, 0.305, 0.14, 0xffa62b, 1, 0.6, 1);
+  for (var i = 0; i < 4; i++) {
+    var pa = (i / 4) * Math.PI * 2 + 0.5;
     _cyl(
       g,
       0.02,
       0.02,
       0.015,
-      Math.cos(pa) * 0.19,
+      Math.cos(pa) * 0.2,
       0.258,
-      Math.sin(pa) * 0.19,
+      Math.sin(pa) * 0.2,
       0x58b368,
       8,
     );
   }
 
-  /* 김 — 그릇 가장자리에 세운 검은 판 */
+  /* ── 티어별 토핑 ── */
+  if (tier === 0) {
+    /* 쇼유: 새우튀김 두 개 비스듬히 */
+    for (var t = 0; t < 2; t++) {
+      var tempura = new THREE.Group();
+      var body = _sph(tempura, 0.055, 0, 0, 0, 0xf2b96e, 1, 1, 2.6);
+      _sph(tempura, 0.045, 0, 0.02, 0.1, 0xf7c98a, 1, 0.8, 1.6);
+      var tail = _box(tempura, 0.07, 0.015, 0.09, 0, 0.01, -0.17, 0xff8c5a);
+      tail.rotation.x = 0.4;
+      tempura.position.set(0.13 - t * 0.09, 0.32, -0.12 + t * 0.05);
+      tempura.rotation.set(-0.5, 0.4 - t * 0.3, 0.15);
+      g.add(tempura);
+    }
+  } else if (tier === 1) {
+    /* 미소: 옥수수 + 버터 */
+    for (var c = 0; c < 7; c++) {
+      var ca2 = (c / 7) * Math.PI * 2;
+      _sph(
+        g,
+        0.028,
+        0.14 + Math.cos(ca2) * 0.06,
+        0.265,
+        -0.1 + Math.sin(ca2) * 0.06,
+        0xffd23e,
+        1,
+        0.7,
+        1,
+      );
+    }
+    var butter = _box(g, 0.09, 0.035, 0.09, -0.14, 0.28, -0.12, 0xfff3c4);
+    butter.rotation.y = 0.4;
+  } else if (tier === 2) {
+    /* 돈코츠: 돈까스 한 장 통째로 */
+    var katsu = _sph(g, 0.19, 0.05, 0.3, -0.05, 0xd99a4e, 1.25, 0.32, 0.95);
+    katsu.rotation.y = 0.35;
+    /* 돈까스 단면 — 자른 면 세 줄 */
+    for (var k = 0; k < 3; k++) {
+      var cut = _box(
+        g,
+        0.02,
+        0.045,
+        0.24,
+        -0.02 + k * 0.09,
+        0.315,
+        -0.05,
+        0xf3d9b0,
+      );
+      cut.rotation.y = 0.35;
+    }
+  } else if (tier === 3) {
+    /* 매운: 고추 + 고추기름 */
+    for (var p = 0; p < 3; p++) {
+      var chili = _sph(
+        g,
+        0.03,
+        0.1 - p * 0.1,
+        0.27,
+        -0.14 + p * 0.04,
+        0xe33e2b,
+        1,
+        0.8,
+        2.2,
+      );
+      chili.rotation.y = p * 0.7;
+      _cyl(
+        g,
+        0.012,
+        0.012,
+        0.04,
+        0.1 - p * 0.1,
+        0.3,
+        -0.2 + p * 0.04,
+        0x58b368,
+        6,
+      );
+    }
+    _sph(g, 0.05, -0.1, 0.252, 0.12, 0xe33e2b, 1, 0.25, 1);
+    _sph(g, 0.04, 0.16, 0.252, 0.05, 0xe33e2b, 1, 0.25, 1);
+  } else if (tier === 4) {
+    /* 트러플: 버섯 슬라이스 세 장 */
+    for (var m = 0; m < 3; m++) {
+      var mx = 0.12 - m * 0.11,
+        mz = -0.12 + (m % 2) * 0.07;
+      _cyl(g, 0.075, 0.075, 0.022, mx, 0.272, mz, 0xf5f0e0, 16); /* 버섯 단면 */
+      var cap = _sph(g, 0.075, mx, 0.282, mz, 0x6b4a2f, 1, 0.35, 1); /* 갓 */
+    }
+    /* 트러플 가루 점 */
+    for (var s = 0; s < 6; s++) {
+      var sa = (s / 6) * Math.PI * 2;
+      _sph(
+        g,
+        0.014,
+        Math.cos(sa) * 0.15,
+        0.262,
+        Math.sin(sa) * 0.15,
+        0x3b2f2f,
+        1,
+        0.5,
+        1,
+      );
+    }
+  } else if (tier === 5) {
+    /* 골드: 골드어묵 꼬치 두 개 */
+    for (var f = 0; f < 2; f++) {
+      var skewer = new THREE.Group();
+      _cyl(skewer, 0.012, 0.012, 0.42, 0, 0, 0, 0xc9a06a, 6);
+      for (var a = 0; a < 3; a++) {
+        _sph(
+          skewer,
+          0.055,
+          0,
+          -0.1 + a * 0.11,
+          0,
+          a === 1 ? 0xffd23e : 0xffc93e,
+          1,
+          1.15,
+          1,
+        );
+      }
+      skewer.position.set(0.14 - f * 0.12, 0.42, -0.1 + f * 0.04);
+      skewer.rotation.z = 0.45 - f * 0.25;
+      skewer.rotation.x = -0.2;
+      g.add(skewer);
+    }
+    /* 금가루 */
+    for (var gd = 0; gd < 8; gd++) {
+      var ga = (gd / 8) * Math.PI * 2;
+      _sph(
+        g,
+        0.013,
+        Math.cos(ga) * 0.17,
+        0.26,
+        Math.sin(ga) * 0.17,
+        0xffe066,
+        1,
+        0.4,
+        1,
+      );
+    }
+  }
+
+  /* 김 (공통) */
   var nori = _box(g, 0.16, 0.2, 0.015, -0.22, 0.34, -0.14, 0x1e2b26);
   nori.rotation.z = 0.25;
   nori.rotation.y = 0.5;
-
-  /* 매운 티어부터 고추기름 방울 */
-  if (tier >= 3) {
-    _sph(g, 0.035, 0.05, 0.252, -0.18, 0xe33e2b, 1, 0.3, 1);
-    _sph(g, 0.028, -0.16, 0.252, 0.14, 0xe33e2b, 1, 0.3, 1);
-  }
 
   /* 왕관 (티어 6) */
   if (tier >= 6) {
     _cyl(g, 0.13, 0.15, 0.08, 0, 0.36, 0, 0xffd23e, 12);
     for (var ci = 0; ci < 5; ci++) {
-      var ca = (ci / 5) * Math.PI * 2;
-      _sph(g, 0.04, Math.cos(ca) * 0.12, 0.43, Math.sin(ca) * 0.12, 0xffd23e);
+      var ca3 = (ci / 5) * Math.PI * 2;
+      _sph(g, 0.04, Math.cos(ca3) * 0.12, 0.43, Math.sin(ca3) * 0.12, 0xffd23e);
     }
     _sph(g, 0.045, 0, 0.36, 0.14, 0xe33e2b);
   }
@@ -613,101 +737,138 @@ function makeWaterCup() {
 }
 
 /* ── 디저트 카페 테마 ───────────────────────────── */
-/* 티어: 딸기 → 초코 → 치즈 → 말차 → 무지개 → 골드 → 왕관 */
+/* 티어: 딸기 → 초코 → 치즈 → 말차 → 무지개 → 골드 → 왕관
+   stackSpacing: 0.21 */
 var CAKE_CREAM_COLORS = [
-  0xfff0f3 /* 딸기 (연핑크 크림) */, 0x6b4226 /* 초코 */, 0xfff3c4 /* 치즈 */,
-  0xa8d5a2 /* 말차 */, 0xffc9d6 /* 무지개 */, 0xffc93e /* 골드 */,
-  0xfff3c4 /* 왕관 */,
+  0xfff0f3, 0x6b4226, 0xfff3c4, 0xa8d5a2, 0xffc9d6, 0xffc93e, 0xfff3c4,
 ];
 var CAKE_TOPPING_COLORS = [
-  0xe33e5a /* 딸기 */, 0x3b2412 /* 초코볼 */, 0xffa62b /* 오렌지 */,
-  0x58b368 /* 말차 가루 */, 0xff6b8a /* 체리 */, 0xffffff /* 진주 */,
-  0xe33e2b /* 루비 */,
+  0xe33e5a, 0x3b2412, 0xffa62b, 0x58b368, 0xff6b8a, 0xffffff, 0xe33e2b,
 ];
 var CAKE_PLATE_COLORS = [
   0xffffff, 0xffffff, 0xfff8e7, 0xf0f7ea, 0xffeef5, 0xffc93e, 0xfff3c4,
 ];
+var CAKE_SAUCE_COLORS = [
+  0xff9eb5, 0x8a5a3b, 0xffc93e, 0x7ac74f, 0xc77dff, 0xffd23e, 0xff9eb5,
+];
+var MACARON_COLORS = [
+  0xffc9d6, 0xd9b38c, 0xffe9a8, 0xcdeac0, 0xd6c9ff, 0xfff3c4, 0xffc9d6,
+];
+
+/* 부채꼴 조각 — 자른 단면까지 채워지는 버전.
+   extraAngle: 층 단면이 본체 단면과 겹쳐 지지직거리지 않게 살짝 넓힘 */
+function _cakeSector(g, radius, height, y, color, roughness, extraAngle) {
+  var angle = Math.PI / 3.2 + (extraAngle || 0);
+  var shape = new THREE.Shape();
+  shape.moveTo(0, 0);
+  shape.absarc(0, 0, radius, -angle / 2, angle / 2, false);
+  shape.lineTo(0, 0);
+  var geo = new THREE.ExtrudeGeometry(shape, {
+    depth: height,
+    bevelEnabled: false,
+    curveSegments: 20,
+  });
+  var mesh = new THREE.Mesh(geo, _mat(color, roughness));
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.y = y - height / 2;
+  mesh.castShadow = true;
+  g.add(mesh);
+  return mesh;
+}
 
 function makeCakePlate(tier) {
   tier = Math.min(tier || 0, CAKE_CREAM_COLORS.length - 1);
   var g = new THREE.Group();
   var creamColor = CAKE_CREAM_COLORS[tier];
   var topColor = CAKE_TOPPING_COLORS[tier];
+  var sauceColor = CAKE_SAUCE_COLORS[tier];
 
-  /* 접시 — 얇은 원판 + 테두리 */
-  _cyl(g, 0.36, 0.3, 0.035, 0, 0.018, 0, CAKE_PLATE_COLORS[tier], 26);
+  /* 접시 — 살짝 작게 */
+  _cyl(g, 0.34, 0.28, 0.035, 0, 0.018, 0, CAKE_PLATE_COLORS[tier], 26);
   var rim = new THREE.Mesh(
-    new THREE.TorusGeometry(0.345, 0.018, 8, 32),
+    new THREE.TorusGeometry(0.325, 0.018, 8, 32),
     _mat(CAKE_PLATE_COLORS[tier], 0.4),
   );
   rim.rotation.x = Math.PI / 2;
   rim.position.y = 0.035;
   g.add(rim);
 
-  /* 조각 케이크 — 부채꼴 기둥 (원기둥 일부) */
-  var slice = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.3, 0.3, 0.2, 20, 1, false, 0, Math.PI / 3.2),
-    _mat(creamColor, 0.55),
-  );
-  slice.position.y = 0.135;
-  slice.rotation.y = -Math.PI / 6.4;
-  slice.castShadow = true;
-  g.add(slice);
+  /* 조각 케이크 본체 — 살짝 크게 */
+  _cakeSector(g, 0.31, 0.2, 0.135, creamColor, 0.55);
 
-  /* 케이크 층 — 가운데 크림 띠 */
-  var layer = new THREE.Mesh(
-    new THREE.CylinderGeometry(
-      0.302,
-      0.302,
-      0.035,
-      20,
-      1,
-      false,
-      0,
-      Math.PI / 3.2,
-    ),
-    _mat(0xffffff, 0.5),
-  );
-  layer.position.y = 0.135;
-  layer.rotation.y = -Math.PI / 6.4;
-  g.add(layer);
+  /* 케이크 층 — 가운데 크림 띠 (무지개 티어는 생략) */
+  if (tier !== 4) {
+    _cakeSector(g, 0.314, 0.035, 0.135, 0xffffff, 0.5, 0.03);
+  }
 
   /* 무지개 티어 — 층마다 다른 색 */
   if (tier === 4) {
     var rainbow = [0xff9eb5, 0xffd23e, 0xa8d5a2, 0x9fd4ff];
     for (var r = 0; r < rainbow.length; r++) {
-      var band = new THREE.Mesh(
-        new THREE.CylinderGeometry(
-          0.303,
-          0.303,
-          0.04,
-          20,
-          1,
-          false,
-          0,
-          Math.PI / 3.2,
-        ),
-        _mat(rainbow[r], 0.5),
-      );
-      band.position.y = 0.075 + r * 0.042;
-      band.rotation.y = -Math.PI / 6.4;
-      g.add(band);
+      _cakeSector(g, 0.316, 0.04, 0.075 + r * 0.042, rainbow[r], 0.5, 0.045);
     }
   }
 
-  /* 토핑 — 조각 넓은 쪽 위에 동그랗게 */
-  _sph(g, 0.055, 0.17, 0.26, 0, topColor, 1, 0.85, 1);
-  if (tier === 0) {
-    /* 딸기 꼭지 */
-    _cyl(g, 0.02, 0.035, 0.03, 0.17, 0.315, 0, 0x58b368, 8);
-  }
-  /* 크림 방울 두 개 */
+  /* 토핑 + 크림 방울 */
+  _sph(g, 0.055, 0.18, 0.26, 0, topColor, 1, 0.85, 1);
+  if (tier === 0) _cyl(g, 0.02, 0.035, 0.03, 0.18, 0.315, 0, 0x58b368, 8);
   _sph(g, 0.04, 0.05, 0.25, 0.1, 0xffffff, 1, 0.7, 1);
   _sph(g, 0.035, 0.05, 0.245, -0.1, 0xffffff, 1, 0.7, 1);
 
-  /* 접시 위 포크 */
-  var fork = _box(g, 0.03, 0.012, 0.22, -0.22, 0.045, 0.12, 0xc0c8d0);
-  fork.rotation.y = 0.5;
+  /* ── 접시 플레이팅 ── */
+  /* 소스 점 곡선 — 케이크 앞쪽 빈자리를 따라 */
+  for (var s = 0; s < 5; s++) {
+    var sa = -0.9 + s * 0.45;
+    _sph(
+      g,
+      0.028 - s * 0.003,
+      Math.cos(sa) * 0.26,
+      0.042,
+      Math.sin(sa) * 0.26,
+      sauceColor,
+      1,
+      0.35,
+      1,
+    );
+  }
+  /* 마카롱 한 개 — 왼쪽 빈자리 */
+  var mac = new THREE.Group();
+  _cyl(mac, 0.055, 0.055, 0.022, 0, 0.011, 0, MACARON_COLORS[tier], 16);
+  _cyl(mac, 0.05, 0.05, 0.014, 0, 0.029, 0, 0xffffff, 16);
+  _cyl(mac, 0.055, 0.055, 0.022, 0, 0.047, 0, MACARON_COLORS[tier], 16);
+  mac.position.set(-0.19, 0.035, -0.13);
+  mac.rotation.y = 0.4;
+  g.add(mac);
+  /* 체리 올린 크림 방울 — 오른쪽 빈자리 */
+  _sph(g, 0.045, -0.05, 0.06, 0.22, 0xffffff, 1, 0.75, 1);
+  _sph(g, 0.032, -0.05, 0.105, 0.22, 0xe33e2b, 1, 0.9, 1);
+  /* 베리 몇 개 */
+  _sph(g, 0.03, -0.16, 0.055, 0.14, 0xe33e5a);
+  _sph(g, 0.026, -0.1, 0.05, 0.18, 0x7c3aed);
+  _sph(g, 0.026, 0.12, 0.05, -0.2, 0xe33e5a);
+  _sph(g, 0.022, 0.18, 0.048, -0.15, 0x7c3aed);
+  /* 민트 잎 */
+  var mint = _sph(g, 0.035, -0.13, 0.05, -0.05, 0x58b368, 1.4, 0.3, 0.8);
+  mint.rotation.y = 0.6;
+  /* 슈가파우더 점 */
+  for (var p = 0; p < 6; p++) {
+    var pa = (p / 6) * Math.PI * 2 + 0.3;
+    _sph(
+      g,
+      0.011,
+      Math.cos(pa) * 0.29,
+      0.04,
+      Math.sin(pa) * 0.29,
+      0xffffff,
+      1,
+      0.4,
+      1,
+    );
+  }
+
+  /* 포크 — 접시 앞쪽 가장자리 */
+  var fork = _box(g, 0.03, 0.012, 0.22, 0.02, 0.045, 0.28, 0xc0c8d0);
+  fork.rotation.y = Math.PI / 2 - 0.15;
 
   /* 왕관 (티어 6) */
   if (tier >= 6) {
@@ -731,10 +892,9 @@ function makeCakePlate(tier) {
 function makeCoffee() {
   /* 커피 컵 사이드 — 라떼아트 느낌 */
   var g = new THREE.Group();
-  _cyl(g, 0.13, 0.1, 0.16, 0, 0.08, 0, 0xffffff, 18); /* 컵 */
-  _cyl(g, 0.115, 0.115, 0.015, 0, 0.155, 0, 0x8a5a3b, 18); /* 커피 표면 */
-  _sph(g, 0.04, 0, 0.165, 0, 0xf3e0c8, 1, 0.25, 1); /* 라떼아트 하트 자리 */
-  /* 손잡이 */
+  _cyl(g, 0.13, 0.1, 0.16, 0, 0.08, 0, 0xffffff, 18);
+  _cyl(g, 0.115, 0.115, 0.015, 0, 0.155, 0, 0x8a5a3b, 18);
+  _sph(g, 0.04, 0, 0.165, 0, 0xf3e0c8, 1, 0.25, 1);
   var handle = new THREE.Mesh(
     new THREE.TorusGeometry(0.055, 0.016, 8, 20, Math.PI),
     _mat(0xffffff, 0.4),
@@ -742,7 +902,6 @@ function makeCoffee() {
   handle.position.set(0.13, 0.085, 0);
   handle.rotation.z = -Math.PI / 2;
   g.add(handle);
-  /* 받침 접시 */
   _cyl(g, 0.17, 0.13, 0.02, 0, 0.01, 0, 0xffeef5, 20);
   return g;
 }
