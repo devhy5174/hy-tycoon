@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+    />
+    <meta name="color-scheme" content="light" />
+    <link rel="icon" href="data:," />
+    <title>버거 가게 게임</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/style.css" />
+    <link rel="stylesheet" href="css/hud.css" />
+    <link rel="stylesheet" href="css/popup.css" />
+  </head>
+  <body>
+    <div id="stage"></div>
+
+    <div id="hud">
+      <div class="hud-row">
+        <div class="pill">
+          <span class="lv" id="levelBadge">Lv.1</span
+          ><span id="menuLabel">버거 · 단가 10</span>
+        </div>
+        <div class="hud-right">
+          <div class="pill" id="moneyPill">
+            <span class="coin"></span><span id="moneyNum">20</span>
+          </div>
+          <div class="icon-btns">
+            <button class="icon-btn" id="shopBtn" aria-label="가게 전환">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path
+                  d="M4 10.5 5.4 4h13.2L20 10.5a2.9 2.9 0 0 1-5.7.8 3 3 0 0 1-4.6 0 2.9 2.9 0 0 1-5.7-.8z"
+                />
+                <path d="M5.5 13.5V20h13v-6.5" />
+                <path d="M9.5 20v-4.5h5V20" />
+              </svg>
+              <span class="new-dot hidden" id="shopNewDot">NEW</span>
+            </button>
+            <button class="icon-btn" id="rankBtn" aria-label="랭킹 보기">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M7 4h10v5a5 5 0 0 1-10 0z" />
+                <path d="M7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4" />
+                <path d="M12 14v3M8.5 20h7M10 17h4l.6 3H9.4z" />
+              </svg>
+            </button>
+            <button
+              class="icon-btn"
+              id="soundBtn"
+              aria-label="소리 켜기/끄기"
+            ></button>
+            <button
+              class="icon-btn"
+              id="resetBtn"
+              aria-label="처음부터 다시 시작"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.4"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M3 12a9 9 0 1 0 2.6-6.3" />
+                <path d="M3 4v5h5" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div id="objective">주방에서 <b>버거</b>를 받아요</div>
+      <div class="pill" id="carryPill">
+        <span class="burger-ico" id="carryBurgerIco"
+          ><i class="bun-t"></i><i class="let"></i><i class="pat"></i
+          ><i class="bun-b"></i
+        ></span>
+        <span class="pizza-ico" id="carryPizzaIco" style="display: none"></span>
+        <span class="donut-ico" id="carryDonutIco" style="display: none"></span>
+        <span class="sushi-ico" id="carrySushiIco" style="display: none"></span>
+        <span class="ramen-ico" id="carryRamenIco" style="display: none"></span>
+        <span id="carryNum">0 / 5</span>
+      </div>
+      <div id="toast"></div>
+      <div id="popups"></div>
+    </div>
+
+    <div id="joyHint">드래그로<br />이동</div>
+    <div id="joyBase"></div>
+    <div id="joyKnob"></div>
+
+    <div class="overlay" id="startOverlay">
+      <div class="card">
+        <span class="badge">아이들 타이쿤</span>
+        <h1>HY <span class="red" id="startTitleFood">버거</span> 가게</h1>
+        <p class="sub" id="startSub">
+          쌓고, 서빙하고, 매장을 끝없이 키워요! 진행 상황은 자동 저장돼요.
+        </p>
+        <div class="steps">
+          <div>
+            <span class="n">1</span
+            ><span id="step1Text">주방에 가면 버거가 머리 위에 쌓여요</span>
+          </div>
+          <div>
+            <span class="n">2</span
+            ><span>손님 테이블에서 서빙하면 돈이 쌓여요</span>
+          </div>
+          <div>
+            <span class="n">3</span
+            ><span>패드에 서서 직원·메뉴·테이블·매장 확장을 따로 해금해요</span>
+          </div>
+        </div>
+        <div class="nick-field">
+          <label for="nickInput">사장님 닉네임</label>
+          <input
+            class="nick-input"
+            id="nickInput"
+            type="text"
+            maxlength="12"
+            placeholder="예) 버거요정"
+            autocomplete="off"
+            enterkeyhint="go"
+          />
+        </div>
+        <button class="big-btn" id="startBtn">가게 열기</button>
+        <button class="ghost-btn rank-link" id="startRankBtn">
+          내 랭킹 보기
+        </button>
+        <div class="keys">화면 드래그 또는 WASD · 방향키로 이동</div>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="resetOverlay">
+      <div class="card">
+        <h1 style="font-size: 28px">처음부터 다시 할까요?</h1>
+        <p class="sub">
+          지금까지 키운 모든 가게와 저장된 진행 상황이 초기화돼요. 닉네임과 랭킹
+          기록은 남아요.
+        </p>
+        <div class="btn-row">
+          <button class="ghost-btn" id="resetCancel">계속하기</button>
+          <button class="big-btn" id="resetConfirm" style="flex: 1">
+            초기화
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="rankOverlay">
+      <div class="card rank-card" role="dialog" aria-label="랭킹">
+        <button class="rank-close" id="rankClose" aria-label="랭킹 닫기">✕</button>
+        <span class="badge">랭킹</span>
+        <h1>사장님 <span class="red">랭킹</span></h1>
+
+        <div class="rank-tabs">
+          <button class="rank-tab active" id="tabMyRecord">내 기록</button>
+          <button class="rank-tab" id="tabGlobal">전체 랭킹</button>
+        </div>
+
+        <!-- 내 기록 패널 -->
+        <div class="rank-panel" id="panelMyRecord">
+          <p class="rank-title" id="rankTitle">새내기 사장</p>
+          <div class="rank-row">
+            <div class="rank-no">1</div>
+            <div class="rank-who">
+              <div class="rank-name" id="rankName">버거사장</div>
+              <div class="rank-sub" id="rankSub">Lv.1 · 버거</div>
+            </div>
+            <div class="rank-score"><b id="rankSales">0</b><span>누적 매출</span></div>
+          </div>
+          <div class="stat-grid">
+            <div class="stat-box"><div class="k">현재 레벨</div><div class="v" id="statLevel">Lv.1</div></div>
+            <div class="stat-box"><div class="k">최고 레벨</div><div class="v" id="statBest">Lv.1</div></div>
+            <div class="stat-box"><div class="k" id="statServedLabel">서빙한 버거</div><div class="v" id="statServed">0개</div></div>
+            <div class="stat-box"><div class="k">보유 돈</div><div class="v" id="statMoney">0</div></div>
+            <div class="stat-box"><div class="k">직원</div><div class="v" id="statStaff">0명</div></div>
+            <div class="stat-box"><div class="k">매장 · 테이블</div><div class="v" id="statExpand">기본 · 2/4개</div></div>
+          </div>
+          <div class="nick-edit">
+            <input class="nick-input" id="rankNickInput" type="text" maxlength="12"
+              placeholder="닉네임 변경" autocomplete="off" enterkeyhint="done" aria-label="닉네임 변경"/>
+            <button class="ghost-btn" id="rankNickSave">변경</button>
+          </div>
+          <p class="rank-note">전체 랭킹 탭에서 다른 사장님들과 순위를 비교해 보세요. (현재 샘플 데이터)</p>
+        </div>
+
+        <!-- 전체 랭킹 패널 -->
+        <div class="rank-panel hidden" id="panelGlobal">
+          <div class="grank-list" id="grankList"></div>
+          <div class="grank-footer">
+            <div class="grank-footer-label">내 순위</div>
+            <div id="grankMyRow"></div>
+          </div>
+        </div>
+
+        <button class="big-btn" id="rankDone">닫기</button>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="shopOverlay">
+      <div class="card shop-card" role="dialog" aria-label="가게 전환">
+        <button class="rank-close" id="shopClose" aria-label="가게 목록 닫기">
+          ✕
+        </button>
+        <span class="badge">프랜차이즈</span>
+        <h1>내 <span class="red">가게</span> 목록</h1>
+        <p class="rank-title">
+          다른 가게에서 플레이하는 동안, 열어둔 가게가 자동으로 돈을 벌어요.
+        </p>
+        <div class="shop-list" id="shopList"></div>
+        <button class="big-btn" id="shopDone">닫기</button>
+      </div>
+    </div>
+
+    <div id="errBox"></div>
+
+    <script src="lib/three.min.js"></script>
+    <script type="module" src="js/game.js"></script>
+  </body>
+</html>
