@@ -92,12 +92,41 @@
   width: 21px;
   height: 21px;
 }
+/* 배경음악/효과음 꺼짐 상태: 흐리게 표시해 켜짐과 구분 */
+.icon-btn.off {
+  opacity: 0.5;
+  color: #8a7a68;
+}
+/* 설정 버튼: 오른쪽 아래 고정 (왼쪽 아래 적재량 표시와 대칭).
+   조이스틱은 화면 드래그라 이 버튼 위 탭과는 겹치지 않는다. */
+#settingsBtn {
+  position: absolute;
+  right: 12px;
+  bottom: calc(
+    max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)) + 16px
+  );
+  width: 48px;
+  height: 48px;
+  min-height: 48px;
+  border-radius: 16px;
+  pointer-events: auto;
+}
+#settingsBtn svg {
+  width: 24px;
+  height: 24px;
+}
 #objective {
   position: absolute;
   left: 50%;
   top: calc(max(env(safe-area-inset-top, 0px), 10px) + 56px);
   transform: translateX(-50%);
-  white-space: nowrap;
+  /* left:50%인 절대배치 요소는 기본 폭이 화면 오른쪽 절반으로 눌리므로,
+     내용 폭을 기준으로 잡고 모바일 화면 안에서만 줄바꿈한다. */
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: break-word;
   background: rgba(58, 36, 23, 0.82);
   color: #fff7e6;
   border-radius: 999px;
@@ -263,23 +292,29 @@
   left: 50%;
   top: 22%;
   transform: translate(-50%, -8px) scale(0.92);
+  /* left:50%인 절대배치 요소는 기본 폭이 화면 오른쪽 절반으로 눌려
+     "사장님" 같은 단어가 중간에서 끊겼다. 내용 폭을 기준으로 넓게 잡고,
+     모바일에서는 화면 양쪽 여백을 남긴 너비 안에서만 줄바꿈한다. */
+  width: max-content;
+  max-width: min(calc(100vw - 32px), 440px);
   background: #fffbf0;
   border: 3.5px solid #3a2417;
   border-radius: 20px;
-  padding: 12px 22px 14px;
+  padding: 11px 20px 13px;
   text-align: center;
   opacity: 0;
   pointer-events: none;
   font-family: "Noto Sans KR", "Apple SD Gothic Neo", sans-serif;
-  font-size: 21px;
+  font-size: 18px;
   font-weight: 800;
   color: #241207;
-  line-height: 1.25;
+  line-height: 1.3;
+  word-break: keep-all;
+  overflow-wrap: break-word;
   box-shadow: 0 5px 0 rgba(58, 36, 23, 0.35);
   transition:
     opacity 0.18s,
     transform 0.18s;
-  max-width: 86vw;
 }
 #toast::after {
   content: "";
@@ -300,10 +335,12 @@
 }
 #toast small {
   display: block;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 400;
   color: #654628;
   margin-top: 3px;
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 
 /* ---------- 플로팅 팝업 (+10 등) ---------- */
@@ -311,15 +348,20 @@
   position: absolute;
   transform: translate(-50%, -50%);
   pointer-events: none;
+  width: max-content;
+  max-width: calc(100vw - 24px);
   background: #fffbf0;
   border: 3px solid #3a2417;
   border-radius: 14px;
   padding: 2px 11px 4px;
   font-family: "Noto Sans KR", "Apple SD Gothic Neo", sans-serif;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 800;
   color: #1e7d32;
   line-height: 1.3;
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: break-word;
   box-shadow: 0 3px 0 rgba(58, 36, 23, 0.35);
   white-space: nowrap;
 }
@@ -380,6 +422,8 @@
   color: #fff;
   font-size: 15px;
   line-height: 1.25;
+  word-break: keep-all;
+  overflow-wrap: break-word;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
   pointer-events: none;
   animation: joyPulse 1.8s ease-in-out infinite;
@@ -412,16 +456,61 @@
 }
 
 @media (max-width: 480px) {
+  /* 레벨 칸이 오른쪽 버튼 열에 눌려 글자가 세 줄로 깨지지 않게:
+     첫 줄에 레벨+돈, 둘째 줄에 아이콘 버튼들을 오른쪽 정렬로 배치 */
+  .hud-row {
+    flex-wrap: wrap;
+    row-gap: 10px;
+    column-gap: 8px;
+  }
+  .hud-right {
+    display: contents;
+  }
   .pill {
     font-size: 15px;
     padding: 5px 11px 5px 8px;
+    white-space: nowrap;
+    flex: none;
+  }
+  .pill .lv {
+    white-space: nowrap;
+  }
+  #menuLabel {
+    white-space: nowrap;
   }
   #moneyPill {
     font-size: 19px;
+    margin-left: auto;
+  }
+  .icon-btns {
+    flex-basis: 100%;
+    justify-content: flex-end;
+    /* 버튼 6개(가게·자산 상점·랭킹·배경음악·효과음·초기화) × 42px
+       + 간격 5 × 10px = 302px.
+       최소 모바일 폭 360px에서도 좌우 패딩 24px을 빼고 336px가 남아
+       34px 여유로 겹치거나 넘치지 않는다. */
+    gap: 10px;
+  }
+  .icon-btn {
+    /* 좁은 화면에서도 버튼이 눌려 서로 겹치지 않게 크기 고정 */
+    flex: 0 0 42px;
   }
   #objective {
     font-size: 14.5px;
     top: calc(max(env(safe-area-inset-top, 0px), 10px) + 106px);
+  }
+}
+@media (max-width: 340px) {
+  /* 초소형 화면: 버튼 6개가 넘치지 않게 간격·크기를 살짝 줄인다
+     (6 × 40px + 간격 5 × 6px = 270px, 320px 폭 가용 296px 안에 들어감) */
+  .icon-btns {
+    gap: 6px;
+  }
+  .icon-btn {
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

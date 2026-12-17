@@ -8,7 +8,7 @@
     />
     <meta name="color-scheme" content="light" />
     <link rel="icon" href="data:," />
-    <title>버거 가게 게임</title>
+    <title>HY Food Tycoon · 가게 타이쿤</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -50,6 +50,19 @@
               </svg>
               <span class="new-dot hidden" id="shopNewDot">NEW</span>
             </button>
+            <button class="icon-btn" id="assetShopBtn" aria-label="자산 상점 열기">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M5.5 8h13l-1.1 12.5H6.6z" />
+                <path d="M9 10.5V6.8a3 3 0 0 1 6 0v3.7" />
+              </svg>
+            </button>
             <button class="icon-btn" id="rankBtn" aria-label="랭킹 보기">
               <svg
                 viewBox="0 0 24 24"
@@ -66,8 +79,15 @@
             </button>
             <button
               class="icon-btn"
+              id="musicBtn"
+              aria-label="배경음악 켜기/끄기"
+              title="배경음악"
+            ></button>
+            <button
+              class="icon-btn"
               id="soundBtn"
-              aria-label="소리 켜기/끄기"
+              aria-label="효과음 켜기/끄기"
+              title="효과음"
             ></button>
             <button
               class="icon-btn"
@@ -102,6 +122,28 @@
         <span class="cake-ico" id="carryCakeIco" style="display: none"></span>
         <span id="carryNum">0 / 5</span>
       </div>
+      <!-- 설정 버튼: 오른쪽 아래 고정. 조이스틱은 화면 드래그라 버튼 위 탭과 겹치지 않는다 -->
+      <button
+        class="icon-btn"
+        id="settingsBtn"
+        aria-label="설정 열기"
+        title="설정"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="12" cy="12" r="3" />
+          <path
+            d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+          />
+        </svg>
+      </button>
       <div id="toast"></div>
       <div id="popups"></div>
     </div>
@@ -113,22 +155,24 @@
     <div class="overlay" id="startOverlay">
       <div class="card">
         <span class="badge">아이들 타이쿤</span>
-        <h1>HY <span class="red" id="startTitleFood">버거</span> 가게</h1>
+        <h1>HY <span class="red">Food</span> Tycoon</h1>
+        <p class="sub" style="margin-bottom: 4px; font-weight: 800; color: #3a2417">
+          음식 쌓아 서빙하고 지점 늘리는 가게 타이쿤
+        </p>
         <p class="sub" id="startSub">
           쌓고, 서빙하고, 매장을 끝없이 키워요! 진행 상황은 자동 저장돼요.
         </p>
-        <div class="steps">
-          <div>
-            <span class="n">1</span
-            ><span id="step1Text">주방에 가면 버거가 머리 위에 쌓여요</span>
-          </div>
-          <div>
-            <span class="n">2</span
-            ><span>손님 테이블에서 서빙하면 돈이 쌓여요</span>
-          </div>
-          <div>
-            <span class="n">3</span
-            ><span>패드에 서서 직원·메뉴·테이블·매장 확장을 따로 해금해요</span>
+        <div class="gender-field">
+          <span class="gender-label">사장님 선택</span>
+          <div class="gender-row" role="radiogroup" aria-label="사장님 선택">
+            <button type="button" class="gender-btn" id="genderFemale" role="radio" aria-checked="true">
+              <canvas class="gender-canvas" id="genderFemaleCanvas" aria-hidden="true"></canvas>
+              <span class="gender-name">여자 사장님</span>
+            </button>
+            <button type="button" class="gender-btn" id="genderMale" role="radio" aria-checked="false">
+              <canvas class="gender-canvas" id="genderMaleCanvas" aria-hidden="true"></canvas>
+              <span class="gender-name">남자 사장님</span>
+            </button>
           </div>
         </div>
         <div class="nick-field">
@@ -142,11 +186,20 @@
             autocomplete="off"
             enterkeyhint="go"
           />
+          <p class="nick-notice hidden" id="nickNotice" role="status"></p>
         </div>
         <button class="big-btn" id="startBtn">가게 열기</button>
         <button class="ghost-btn rank-link" id="startRankBtn">
           내 랭킹 보기
         </button>
+        <div class="start-account">
+          <p class="start-guest-notice" id="startGuestNotice">
+            지금은 게스트 모드예요. 기록은 이 기기에만 저장돼요.
+          </p>
+          <button class="start-email-link-btn" id="startEmailLinkBtn" type="button">
+            이메일 연동하기
+          </button>
+        </div>
         <div class="keys">화면 드래그 또는 WASD · 방향키로 이동</div>
       </div>
     </div>
@@ -184,14 +237,22 @@
           <div class="profile-header">
             <div class="profile-nick-row">
               <span class="profile-nick" id="rankName">버거사장</span>
-              <button class="profile-edit-btn" id="rankNickEditBtn" aria-label="닉네임 변경">✏</button>
             </div>
             <div class="profile-title-text" id="rankTitle">새내기 사장</div>
-            <div class="nick-edit hidden" id="rankNickEditBox">
-              <input class="nick-input" id="rankNickInput" type="text" maxlength="12"
-                placeholder="새 닉네임" autocomplete="off" enterkeyhint="done" aria-label="닉네임 변경"/>
-              <button class="ghost-btn" id="rankNickSave">변경</button>
+          </div>
+          <!-- 사장님 자산 자랑: 자산 앞에 서 있는 배경 장면 -->
+          <div class="asset-box">
+            <div class="asset-heading">
+              <span>현재 자산</span>
+              <span class="asset-tier-label" id="assetTierLabel">0/7단계</span>
             </div>
+            <div class="asset-stage my-asset-stage">
+              <canvas id="assetCanvas" aria-label="현재 자산 앞에서 서 있는 사장님 장면"></canvas>
+            </div>
+            <div class="asset-name" id="assetName">아직 자산이 없어요</div>
+            <button class="asset-save-photo" id="assetSavePhotoBtn" type="button" aria-label="현재 자산 사진 PNG로 저장">📸 사진 저장</button>
+            <div class="asset-chips" id="assetChips"></div>
+            <button class="ghost-btn asset-buy" id="assetBuyBtn">자산 사기</button>
           </div>
           <!-- 핵심 숫자 3개 -->
           <div class="profile-stats">
@@ -226,6 +287,19 @@
       </div>
     </div>
 
+    <!-- 다른 사장님 프로필 (전체 랭킹에서 닉네임 클릭) -->
+    <div class="overlay hidden" id="profileOverlay">
+      <div class="card profile-card" role="dialog" aria-label="사장님 프로필">
+        <button class="rank-close" id="profileClose" aria-label="프로필 닫기">✕</button>
+        <span class="badge">자산 자랑</span>
+        <h1 id="otherName">사장님</h1>
+        <div class="asset-stage"><canvas id="otherAssetCanvas"></canvas></div>
+        <div class="asset-name" id="otherAssetName"></div>
+        <p class="profile-summary" id="otherStats"></p>
+        <button class="big-btn" id="profileDone">닫기</button>
+      </div>
+    </div>
+
     <div class="overlay hidden" id="shopOverlay">
       <div class="card shop-card" role="dialog" aria-label="가게 전환">
         <button class="rank-close" id="shopClose" aria-label="가게 목록 닫기">
@@ -238,6 +312,347 @@
         </p>
         <div class="shop-list" id="shopList"></div>
         <button class="big-btn" id="shopDone">닫기</button>
+      </div>
+    </div>
+
+    <!-- 자산 상점: 자산 7단계를 돌아가는 3D 미리보기 리스트로 보여준다 -->
+    <div class="overlay hidden" id="assetShopOverlay">
+      <div class="card asset-shop-card" role="dialog" aria-label="자산 상점">
+        <button class="rank-close" id="assetShopClose" aria-label="자산 상점 닫기">
+          ✕
+        </button>
+        <span class="badge">자산 상점</span>
+        <h1>사장님 <span class="red">자산</span> 상점</h1>
+        <div class="asset-shop-total">
+          <div class="asset-shop-total-label">내 전체 금액 (모든 가게 합산)</div>
+          <div class="asset-shop-total-num" id="assetShopTotal">0</div>
+          <div class="asset-shop-breakdown" id="assetShopBreakdown"></div>
+          <p class="asset-shop-note">
+            구매하면 지금 플레이 중인 가게 돈부터 쓰고, 부족하면 다른 가게
+            돈에서 이어서 차감해요. 자산은 순서대로만 살 수 있어요.
+          </p>
+        </div>
+        <div class="asset-shop-list" id="assetShopList"></div>
+        <button class="big-btn" id="assetShopDone">닫기</button>
+      </div>
+    </div>
+
+    <!-- 게임 설명 팝업: 처음 시작할 때 한 번, 설정에서 다시 보기 가능 -->
+    <div class="overlay hidden" id="tutorialOverlay">
+      <div class="card tutorial-card" role="dialog" aria-label="게임 설명">
+        <button class="rank-close" id="tutorialClose" aria-label="게임 설명 닫기">✕</button>
+        <span class="badge">게임 설명</span>
+        <h1>이렇게 <span class="red">플레이해요</span></h1>
+        <div class="tutorial-list" id="tutorialList" tabindex="0">
+          <div class="tutorial-steps">
+            <div class="tutorial-step"><span class="tutorial-step-num">1</span><span><b>음식 받기</b><small>주방에서 음식이 쌓여요</small></span></div>
+            <div class="tutorial-step"><span class="tutorial-step-num">2</span><span><b>서빙하기</b><small>주문 말풍선 손님에게 다가가면 서빙돼요</small></span></div>
+            <div class="tutorial-step"><span class="tutorial-step-num">3</span><span><b>돈 모아 키우기</b><small>테이블 돈을 모아 바닥 패드에서 직원·테이블·메뉴·확장을 사요</small></span></div>
+          </div>
+          <div class="tutorial-row"><span class="tutorial-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></span><span><b>움직이기</b><small>드래그 조이스틱으로 이동해요</small></span></div>
+          <div class="tutorial-row"><span class="tutorial-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 5.4 4h13.2L20 10.5a2.9 2.9 0 0 1-5.7.8 3 3 0 0 1-4.6 0 2.9 2.9 0 0 1-5.7-.8z"/><path d="M5.5 13.5V20h13v-6.5M9.5 20v-4.5h5V20"/></svg></span><span><b>지점 해금</b><small>매장 확장 4차마다 새 지점이 열려요</small></span></div>
+          <div class="tutorial-row"><span class="tutorial-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4M12 14v3M8.5 20h7M10 17h4l.6 3H9.4z"/></svg></span><span><b>자산 자랑</b><small>번 돈으로 상점에서 자산을 사서 랭킹에 자랑해요</small></span></div>
+          <div class="tutorial-row"><span class="tutorial-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M10.5 7.5v6M7.5 10.5h6"/></svg></span><span><b>줌</b><small>두 손가락으로 확대, 두 번 탭하면 원래대로 돌아와요</small></span></div>
+        </div>
+        <button class="big-btn" id="tutorialDone">시작하기</button>
+      </div>
+    </div>
+
+    <!-- 설정 팝업: 게임 설명·소리·진동·닉네임·초기화·개인정보처리방침·이용약관·버전·제작자.
+         방침/약관 버튼을 누르면 같은 팝업 안에서 문서 전문이 스크롤로 보인다. -->
+    <div class="overlay hidden" id="settingsOverlay">
+      <div class="card settings-card" role="dialog" aria-label="설정">
+        <button class="rank-close" id="settingsClose" aria-label="설정 닫기">
+          ✕
+        </button>
+        <span class="badge" id="settingsBadge">설정</span>
+        <h1 id="settingsTitle">게임 <span class="red">설정</span></h1>
+        <div class="settings-list" id="settingsList">
+          <!-- 계정: 처음에는 게스트로 바로 플레이하고, 연동은 여기서 선택.
+               연동 상태 표시는 DataStore.getAccountState() 값으로 그린다. -->
+          <div class="settings-row settings-account-row">
+            <span class="settings-label"
+              >계정<small id="setAccountStatus"
+                >게스트로 플레이 중 · 기록은 이 기기에만 저장돼요</small
+              ></span
+            >
+            <button class="ghost-btn settings-account-btn" id="setEmailLinkBtn">
+              이메일 연동하기
+            </button>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label"
+              >배경음악<small>테마별 음악을 켜고 꺼요</small></span
+            >
+            <button
+              class="toggle-btn"
+              id="setMusicToggle"
+              role="switch"
+              aria-checked="true"
+              aria-label="배경음악 켜기/끄기"
+            >
+              <span class="toggle-knob"></span>
+            </button>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label"
+              >효과음<small>서빙·해금 소리를 켜고 꺼요</small></span
+            >
+            <button
+              class="toggle-btn"
+              id="setSfxToggle"
+              role="switch"
+              aria-checked="true"
+              aria-label="효과음 켜기/끄기"
+            >
+              <span class="toggle-knob"></span>
+            </button>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label"
+              >진동<small>서빙·해금 때 짧게 울려요 (지원 기기)</small></span
+            >
+            <button
+              class="toggle-btn"
+              id="setVibrateToggle"
+              role="switch"
+              aria-checked="true"
+              aria-label="진동 켜기/끄기"
+            >
+              <span class="toggle-knob"></span>
+            </button>
+          </div>
+          <div class="settings-row settings-nick-row">
+            <span class="settings-label"
+              >닉네임<small id="setNickHint"
+                >랭킹에 보이는 사장님 이름 · 주 1회 변경 가능</small
+              ></span
+            >
+            <div class="settings-nick-edit">
+              <input
+                class="nick-input"
+                id="setNickInput"
+                type="text"
+                maxlength="12"
+                placeholder="새 닉네임"
+                autocomplete="off"
+                enterkeyhint="done"
+                aria-label="닉네임 변경"
+              />
+              <button class="ghost-btn" id="setNickSave">변경</button>
+            </div>
+            <p
+              class="settings-nick-notice hidden"
+              id="setNickNotice"
+              role="status"
+            ></p>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label"
+              >데이터 초기화<small
+                >모든 가게 진행 상황이 초기화돼요 (닉네임·랭킹 기록은
+                남아요)</small
+              ></span
+            >
+            <button class="ghost-btn settings-danger" id="setResetBtn">
+              초기화
+            </button>
+          </div>
+          <button
+            class="settings-row settings-doc-btn"
+            id="setTutorialBtn"
+            type="button"
+          >
+            <span class="settings-label"
+              >게임 설명 다시 보기<small>플레이 방법을 언제든 다시 확인해요</small></span
+            >
+            <span class="settings-doc-arrow" aria-hidden="true">›</span>
+          </button>
+          <button
+            class="settings-row settings-doc-btn"
+            id="setPrivacyBtn"
+            type="button"
+          >
+            <span class="settings-label">개인정보처리방침</span>
+            <span class="settings-doc-arrow" aria-hidden="true">›</span>
+          </button>
+          <button
+            class="settings-row settings-doc-btn"
+            id="setTermsBtn"
+            type="button"
+          >
+            <span class="settings-label">이용약관</span>
+            <span class="settings-doc-arrow" aria-hidden="true">›</span>
+          </button>
+          <div class="settings-row">
+            <span class="settings-label">버전</span>
+            <span class="settings-value" id="setVersion">1.0.0</span>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label">제작</span>
+            <span class="settings-value">HY STUDIO</span>
+          </div>
+        </div>
+        <!-- 방침·약관 전문: 설정 목록 대신 이 영역이 스크롤된다 -->
+        <div class="settings-doc hidden" id="settingsDoc" tabindex="0">
+          <article class="policy-doc hidden" id="privacyDoc">
+            <p class="policy-meta">시행일: 추후 공지 · 운영자: HY STUDIO</p>
+            <p>HY STUDIO(이하 &quot;운영자&quot;)는 모바일/웹 가게 타이쿤 게임 &quot;HY Food Tycoon&quot;(이하 &quot;서비스&quot;)을 제공하면서 이용자의 개인정보를 소중히 다루며, 「개인정보 보호법」 등 관련 법령을 준수하기 위해 다음과 같이 개인정보처리방침을 정합니다.</p>
+            <h2>1. 수집하는 개인정보 항목</h2>
+            <p>운영자는 회원 가입과 서비스 제공을 위해 아래 항목을 수집합니다. 가입은 이메일 주소만으로 이루어지며, 비밀번호는 인증 서비스가 처리하고 운영자는 비밀번호를 직접 보관하지 않습니다.</p>
+            <table>
+            <tr><th>구분</th><th>항목</th></tr>
+            <tr><td>회원 가입 시</td><td>이메일 주소, 닉네임</td></tr>
+            <tr><td>서비스 이용 시</td><td>게임 진행 데이터(레벨, 보유 금액, 지점 진행 상태, 자산 단계, 캐릭터 성별 선택 등), 랭킹 기록(누적 매출, 최고 레벨, 서빙 횟수 등)</td></tr>
+            <tr><td>문의 시</td><td>문의 내용, 회신용 이메일 주소</td></tr>
+            </table>
+            <p>서비스 이용 과정에서 접속 기기 정보, 접속 기록 등 서비스 운영과 부정 이용 방지에 필요한 정보가 자동으로 생성·수집될 수 있습니다.</p>
+            <h2>2. 개인정보의 수집·이용 목적</h2>
+            <ul>
+            <li>회원 식별 및 가입 의사 확인</li>
+            <li>게임 진행 상태 저장과 다른 기기에서의 이어하기 제공</li>
+            <li>랭킹 표시 및 다른 이용자와의 기록 비교</li>
+            <li>부정 이용 방지와 서비스 안정성 확보</li>
+            <li>이용자 문의 응대와 공지 전달</li>
+            </ul>
+            <h2>3. 개인정보의 보유 및 이용 기간</h2>
+            <p>개인정보는 회원 탈퇴 시 지체 없이 삭제합니다. 다만 관련 법령에 따라 보존할 의무가 있는 정보는 해당 법령에서 정한 기간 동안 보관한 뒤 삭제합니다.</p>
+            <h2>4. 개인정보의 제3자 제공</h2>
+            <p>운영자는 이용자의 개인정보를 제3자에게 제공하지 않습니다. 법령에 따라 요구되는 경우 등 관련 법령이 허용하는 경우에만 예외로 합니다.</p>
+            <h2>5. 개인정보 처리의 위탁</h2>
+            <p>운영자는 서비스 제공을 위해 아래 업무를 외부 업체에 위탁할 수 있습니다.</p>
+            <table>
+            <tr><th>수탁업체</th><th>위탁 업무</th></tr>
+            <tr><td>클라우드 서비스 제공업체</td><td>회원 인증, 게임 데이터 저장(클라우드 데이터베이스 운영)</td></tr>
+            </table>
+            <p>위탁 업체가 변경되는 경우 이 방침을 통해 알려드립니다.</p>
+            <h2>6. 이용자의 권리와 행사 방법</h2>
+            <p>이용자는 언제든지 자신의 개인정보에 대해 열람, 정정, 삭제, 처리 정지를 요구할 수 있으며, 회원 탈퇴를 통해 개인정보 삭제를 요청할 수 있습니다. 권리 행사는 아래 문의 이메일로 요청하시면 지체 없이 조치하겠습니다.</p>
+            <ul>
+            <li>문의 이메일: 추후 공지</li>
+            </ul>
+            <h2>7. 개인정보의 파기</h2>
+            <p>보유 기간이 지나거나 처리 목적이 달성된 개인정보는 지체 없이 파기합니다. 전자적 파일 형태의 정보는 복구할 수 없는 방법으로 삭제합니다.</p>
+            <h2>8. 개인정보의 안전성 확보 조치</h2>
+            <p>운영자는 개인정보의 안전한 처리를 위해 접근 권한 관리, 전송 구간 암호화 등 합리적인 보호 조치를 취합니다. 비밀번호는 인증 서비스가 암호화하여 처리하며 운영자는 이를 직접 보관하지 않습니다.</p>
+            <h2>9. 쿠키 및 기기 내 저장</h2>
+            <p>서비스는 게임 설정(음악·효과음·진동 등)과 진행 상태를 이용자 기기 안에 저장할 수 있습니다(로컬 저장 방식). 이 정보는 기기 안에만 남으며, 브라우저·앱 데이터를 삭제하면 함께 사라집니다.</p>
+            <h2>10. 만 14세 미만 아동의 개인정보</h2>
+            <p>만 14세 미만 아동이 서비스를 이용하려면 법정대리인의 동의가 필요합니다. 운영자는 법정대리인의 동의가 확인되지 않은 만 14세 미만 아동의 개인정보를 수집하지 않으며, 수집된 사실이 확인되면 지체 없이 삭제합니다.</p>
+            <h2>11. 개인정보 보호책임자 및 문의처</h2>
+            <ul>
+            <li>운영자: HY STUDIO</li>
+            <li>개인정보 보호책임자: HY STUDIO 운영자</li>
+            <li>문의 이메일: 추후 공지</li>
+            </ul>
+            <h2>12. 방침의 변경</h2>
+            <p>이 방침의 내용이 변경되는 경우 시행일과 변경 내용을 서비스 화면 또는 이 페이지를 통해 미리 알려드립니다.</p>
+          </article>
+          <article class="policy-doc hidden" id="termsDoc">
+            <p class="policy-meta">시행일: 추후 공지 · 운영자: HY STUDIO</p>
+            <h2>제1조 (목적)</h2>
+            <p>이 약관은 HY STUDIO(이하 &quot;운영자&quot;)가 제공하는 모바일/웹 가게 타이쿤 게임 &quot;HY Food Tycoon&quot;(이하 &quot;서비스&quot;)의 이용 조건과 절차, 운영자와 이용자의 권리·의무를 정하는 것을 목적으로 합니다.</p>
+            <h2>제2조 (서비스의 내용)</h2>
+            <ol>
+            <li>서비스는 가게를 운영하며 지점을 늘려가는 타이쿤 게임으로, 게임 진행 저장, 랭킹, 자산 수집 등의 기능을 제공합니다.</li>
+            <li>서비스의 구체적인 내용은 운영자의 정책에 따라 변경될 수 있으며, 중요한 변경은 서비스 화면 등을 통해 미리 알려드립니다.</li>
+            </ol>
+            <h2>제3조 (회원 가입과 계정 관리)</h2>
+            <ol>
+            <li>회원 가입은 이메일 주소만으로 이루어집니다. 비밀번호는 인증 서비스가 처리하며 운영자는 비밀번호를 직접 보관하지 않습니다.</li>
+            <li>이용자는 가입 시 정확한 이메일 주소를 입력해야 하며, 계정 정보가 변경된 경우 이를 수정해야 합니다.</li>
+            <li>계정과 비밀번호의 관리 책임은 이용자에게 있으며, 타인에게 양도하거나 대여할 수 없습니다.</li>
+            <li>만 14세 미만 아동은 법정대리인의 동의를 받은 경우에만 가입할 수 있습니다.</li>
+            <li>이용자는 언제든지 탈퇴할 수 있으며, 탈퇴 시 게임 데이터와 개인정보는 개인정보처리방침에 따라 삭제됩니다.</li>
+            </ol>
+            <h2>제4조 (이용자의 의무와 금지 행위)</h2>
+            <p>이용자는 다음 행위를 해서는 안 됩니다.</p>
+            <ul>
+            <li>부정 프로그램, 매크로, 해킹 등 비정상적인 방법으로 게임을 이용하는 행위</li>
+            <li>랭킹 기록이나 게임 데이터를 조작하는 행위</li>
+            <li>타인의 계정이나 개인정보를 도용하는 행위</li>
+            <li>서비스의 운영을 방해하거나 서버에 과도한 부하를 주는 행위</li>
+            <li>관련 법령이나 공서양속에 반하는 행위</li>
+            </ul>
+            <p>운영자는 금지 행위가 확인된 경우 사전 통지 후(긴급한 경우 사후 통지) 서비스 이용을 제한하거나 계정을 삭제할 수 있습니다.</p>
+            <h2>제5조 (서비스의 변경·중단)</h2>
+            <ol>
+            <li>운영자는 서비스 개선, 점검, 기술적 사유 등으로 서비스의 전부 또는 일부를 변경하거나 일시 중단할 수 있습니다.</li>
+            <li>서비스를 종료하는 경우 운영자는 합리적인 기간 전에 서비스 화면 등을 통해 알려드립니다.</li>
+            </ol>
+            <h2>제6조 (책임의 제한)</h2>
+            <ol>
+            <li>운영자는 천재지변, 통신 장애 등 운영자의 합리적인 통제를 벗어난 사유로 서비스를 제공할 수 없는 경우 책임을 지지 않습니다.</li>
+            <li>운영자는 이용자의 귀책 사유로 발생한 손해에 대해 책임을 지지 않습니다.</li>
+            <li>게임 내 금액, 자산, 랭킹 등은 게임 안에서만 의미를 가지며 현금이나 실물 재산으로 교환할 수 없습니다.</li>
+            </ol>
+            <h2>제7조 (개인정보 보호)</h2>
+            <p>운영자는 이용자의 개인정보를 개인정보처리방침에 따라 처리합니다.</p>
+            <h2>제8조 (약관의 변경)</h2>
+            <p>운영자는 관련 법령을 위반하지 않는 범위에서 이 약관을 변경할 수 있으며, 변경 시 시행일과 변경 내용을 서비스 화면 또는 이 페이지를 통해 미리 알려드립니다. 이용자가 변경된 약관에 동의하지 않는 경우 탈퇴할 수 있습니다.</p>
+            <h2>제9조 (준거법과 분쟁 해결)</h2>
+            <ol>
+            <li>이 약관은 대한민국 법령에 따라 해석됩니다.</li>
+            <li>서비스 이용과 관련하여 분쟁이 발생한 경우 운영자와 이용자는 성실히 협의하여 해결하며, 협의가 이루어지지 않는 경우 관련 법령에서 정한 절차에 따릅니다.</li>
+            </ol>
+            <h2>부칙</h2>
+            <p>이 약관의 시행일은 추후 공지합니다.</p>
+            <ul>
+            <li>문의 이메일: 추후 공지</li>
+            </ul>
+          </article>
+        </div>
+        <button class="big-btn" id="settingsDone">닫기</button>
+        <button class="big-btn hidden" id="settingsDocBack">
+          설정으로 돌아가기
+        </button>
+      </div>
+    </div>
+
+    <!-- 이메일 연동 팝업: 설정 팝업 위에 겹쳐 뜬다.
+         실제 인증 메일 발송은 아직 연결하지 않았다 (준비 중 안내만 표시).
+         서버 연결 시 DataStore.requestEmailLink 안쪽만 교체하면 된다. -->
+    <div class="overlay hidden" id="emailLinkOverlay">
+      <div class="card email-link-card" role="dialog" aria-label="이메일 연동하기">
+        <button class="rank-close" id="emailLinkClose" aria-label="이메일 연동 닫기">
+          ✕
+        </button>
+        <span class="badge">계정 연동</span>
+        <h1>이메일 <span class="red">연동하기</span></h1>
+        <p class="sub">
+          연동하면 다른 기기에서도 이어서 플레이하고 전체 랭킹에 참여할 수
+          있어요. 지금 게스트 기록도 그대로 이어져요.
+        </p>
+        <div class="nick-field email-link-field">
+          <label for="emailLinkInput">이메일 주소</label>
+          <input
+            class="nick-input"
+            id="emailLinkInput"
+            type="email"
+            placeholder="예) hello@example.com"
+            autocomplete="email"
+            inputmode="email"
+            enterkeyhint="send"
+          />
+        </div>
+        <label class="email-link-agree" for="emailLinkAgree">
+          <input type="checkbox" id="emailLinkAgree" />
+          <span
+            ><button type="button" class="email-link-doc" id="emailLinkPrivacyBtn">
+              개인정보처리방침</button
+            >과
+            <button type="button" class="email-link-doc" id="emailLinkTermsBtn">
+              이용약관</button
+            >에 동의해요 (필수)</span
+          >
+        </label>
+        <p class="email-link-notice hidden" id="emailLinkNotice" role="status"></p>
+        <button class="big-btn" id="emailLinkSend" disabled>
+          인증 메일 보내기
+        </button>
+        <button class="ghost-btn email-link-cancel" id="emailLinkCancel">
+          나중에 할게요
+        </button>
       </div>
     </div>
 

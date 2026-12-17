@@ -6,7 +6,7 @@ export var THEMES = [
   {
     id:"burger", name:"버거 가게", foodName:"버거",
     stackShape:"burger", menuPadIcon:"burger", startMoney:20,
-    signTitle:"HY BURGER", signSub:"★ 맛있는 버거 가게 ★", posterText:"맛있다!",
+    signTitle:"HY BURGER", signSub:"★ 맛있는 버거 가게 ★", posterText:"맛있다!", posterSlogan:"오늘도 따끈하게!", posterSub:"갓 구운 버거 한 입",
     colors:{
       sky:0x9fd8ef, floorTones:["#d99a63","#cf8f57","#e0a26a","#d2925c"],
       floorLine:"rgba(122,72,40,.45)", floorBase:0xb5774a,
@@ -35,7 +35,7 @@ export var THEMES = [
   {
     id:"pizza", name:"피자 가게", foodName:"피자",
     stackShape:"pizzaBox", menuPadIcon:"pizza", startMoney:30,
-    signTitle:"HY PIZZA", signSub:"★ 쫄깃한 피자 가게 ★", posterText:"쫄깃해!",
+    signTitle:"HY PIZZA", signSub:"★ 쫄깃한 피자 가게 ★", posterText:"쫄깃해!", posterSlogan:"화덕에서 바로!", posterSub:"치즈가 쭉 늘어나는 맛",
     colors:{
       sky:0xf9d9a8, floorTones:["#f2d8b8","#eecfa8","#f6e0c2","#e9c69a"],
       floorLine:"rgba(178,84,58,.4)", floorBase:0xc98a5e,
@@ -63,7 +63,7 @@ export var THEMES = [
   {
     id:"donut", name:"도넛 가게", foodName:"도넛",
     stackShape:"donut", menuPadIcon:"donut", startMoney:50,
-    signTitle:"HY DONUT", signSub:"★ 달콤한 도넛 가게 ★", posterText:"달콤해!",
+    signTitle:"HY DONUT", signSub:"★ 달콤한 도넛 가게 ★", posterText:"달콤해!", posterSlogan:"달콤한 하루", posterSub:"알록달록 프로스팅 가득",
     colors:{
       sky:0xfce7ff, floorTones:["#f5dffe","#ecdffe","#f9e4ff","#e8d4fc"],
       floorLine:"rgba(160,80,200,.3)", floorBase:0xcda8e8,
@@ -84,14 +84,14 @@ export var THEMES = [
       { name:"왕관 도넛",         short:"왕관도넛",    price:168 }
     ],
     menuCosts:[150,450,1000,2200,4800,10000,22000],
-    unlock:null, /* 테스트용 — 나중에 { type:"expansion", shop:"pizza", value:4 } 로 되돌리기 */
+    unlock:{ type:"expansion", shop:"pizza", value:4 },
     stackSpacing:0.185,
     sideItem:{ cupColor:0xfafafa, lidColor:0xd4a8e8, bandColor:0xa855f7, strawColor:0xfda4cf }
   },
   {
     id:"sushi", name:"스시 가게", foodName:"스시",
     stackShape:"sushiTray", menuPadIcon:"sushi", startMoney:70,
-    signTitle:"HY SUSHI", signSub:"★ 신선한 스시 가게 ★", posterText:"신선해!",
+    signTitle:"HY SUSHI", signSub:"★ 신선한 스시 가게 ★", posterText:"신선해!", posterSlogan:"신선함 가득", posterSub:"오늘 잡은 듯한 한 점",
     colors:{
       sky:0xf0ede6, floorTones:["#c8a87a","#c09e6e","#d0b082","#b89060"],
       floorLine:"rgba(60,40,20,.35)", floorBase:0x9e7a4a,
@@ -112,14 +112,14 @@ export var THEMES = [
       { name:"왕관 초밥",  short:"왕관",   price:213 }
     ],
     menuCosts:[200,580,1300,2800,6000,13000,28000],
-    unlock:null, /* 테스트용 — 나중에 { type:"expansion", shop:"donut", value:4 } 로 변경 */
+    unlock:{ type:"expansion", shop:"donut", value:4 },
     stackSpacing:0.165,
     sideItem:{ cupColor:0x2e4a3f, lidColor:0x9fd66e, bandColor:0xf5f0e0, noStraw:true }
   },
   {
     id:"ramen", name:"라멘 가게", foodName:"라멘",
     stackShape:"ramenBowl", menuPadIcon:"ramen", startMoney:90,
-    signTitle:"HY RAMEN", signSub:"★ 진한 라멘 가게 ★", posterText:"진해!",
+    signTitle:"HY RAMEN", signSub:"★ 진한 라멘 가게 ★", posterText:"진해!", posterSlogan:"깊은 국물 맛", posterSub:"호로록, 진하게 한 그릇",
     colors:{
       sky:0xf2ecd8, floorTones:["#5a4a3a","#524438","#604e40","#4e3e30"],
       floorLine:"rgba(30,20,10,.5)", floorBase:0x3e2e20,
@@ -140,14 +140,14 @@ export var THEMES = [
       { name:"왕관 라멘",   short:"왕관",    price:264 }
     ],
     menuCosts:[260,750,1700,3700,8000,17000,37000],
-    unlock:null, /* 테스트용 — 나중에 { type:"expansion", shop:"sushi", value:4 } 로 변경 */
+    unlock:{ type:"expansion", shop:"sushi", value:4 },
     stackSpacing:0.22,
     sideItem:{ cupColor:0xd6ecff, lidColor:0xffffff, bandColor:0x9fd4ff, noStraw:true }
   },
   {
     id:"dessert", name:"디저트 카페", foodName:"케이크",
     stackShape:"cakePlate", menuPadIcon:"cake", startMoney:110,
-    signTitle:"HY CAFÉ", signSub:"★ 달콤한 디저트 카페 ★", posterText:"달달해!",
+    signTitle:"HY CAFÉ", signSub:"★ 달콤한 디저트 카페 ★", posterText:"달달해!", posterSlogan:"달달한 휴식", posterSub:"케이크 한 조각의 행복",
     colors:{
       sky:0xfce7f3, floorTones:["#fce4ec","#f8d7e3","#fde8ef","#f4cedb"],
       floorLine:"rgba(200,100,120,.3)", floorBase:0xe8b4be,
@@ -168,7 +168,7 @@ export var THEMES = [
       { name:"왕관 케이크",   short:"왕관",   price:303 }
     ],
     menuCosts:[320,920,2100,4600,10000,21000,46000],
-    unlock:null, /* 테스트용 — 나중에 { type:"expansion", shop:"ramen", value:4 } 로 변경 */
+    unlock:{ type:"expansion", shop:"ramen", value:4 },
     stackSpacing:0.21,
     sideItem:{ cupColor:0xffffff, lidColor:0xffeef5, bandColor:0xf9a8b8, noStraw:true }
   }
