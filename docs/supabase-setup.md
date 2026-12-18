@@ -16,6 +16,17 @@
   "아직 준비 중이에요" 안내만 뜨고 입력한 이메일은 저장하지 않습니다.
 - **전체 랭킹은 가짜 데이터**: `DataStore.fetchRankings()`가 하드코딩된
   배열을 돌려줍니다. 닉네임 중복 검사도 이 가짜 데이터와 비교합니다.
+- **마스코트 옷은 로컬 프로필에 저장**: 구매 목록은
+  `profile.ownedCostumes`(마스코트 옷 id 배열), 착용 중인 옷은
+  `profile.equippedCostume`(마스코트 옷 id 또는 빈 문자열)에 들어갑니다.
+  서버 연결 시 다른 사람도 랭킹 프로필에서 입은 모습을 볼 수 있도록
+  아래처럼 `profiles`와 공개 조회용 `rankings`에 함께 저장합니다.
+- **장식 테마도 로컬 프로필에 저장**: 구매 목록은
+  `profile.ownedDecorations`(장식 테마 id 배열, 예: `["christmas"]`),
+  적용 중인 테마는 `profile.equippedDecoration`(id 또는 빈 문자열)입니다.
+  장식은 내 매장에만 보이는 자기만족 요소라 다른 사람에게 보여줄 필요가
+  없어 `profiles`에만 저장하고 `rankings`에는 복사하지 않습니다.
+  새 이벤트 장식을 추가하면 아래 체크 제약 id 목록에도 새 id를 넣습니다.
 - **설정 값 자리만 마련됨**: `.env.example`(값 비어 있음)과
   `js/data/supabase-config.js`(값 비어 있음, 아직 import 안 함).
   실제 키는 어디에도 들어 있지 않습니다.
@@ -26,9 +37,9 @@
 |---|---|
 | `getAccountState()` → 항상 guest | `supabase.auth.getSession()` 결과로 판정 |
 | `requestEmailLink(email)` → 준비 중 응답 | `supabase.auth.signInWithOtp({ email, options: { emailRedirectTo } })` |
-| `loadProfileData()` / `saveProfileData()` → localStorage | `profiles` 테이블 한 줄 조회 / 업서트 |
+| `loadProfileData()` / `saveProfileData()` → localStorage | `profiles` 테이블 한 줄 조회 / 업서트 (마스코트 옷·장식 테마 구매 목록·착용/적용 상태 포함) |
 | `loadSaveRaw()` / `saveSaveData()` / `clearSaveData()` → localStorage | `saves` 테이블 `save_data`(jsonb) 조회 / 업서트 / 삭제 |
-| `fetchRankings()` → 가짜 배열 | `rankings` 테이블 조회 (total_sales 내림차순) |
+| `fetchRankings()` → 가짜 배열 | `rankings` 테이블 조회 (total_sales 내림차순, `equipped_costume` 포함) |
 | `checkNicknameAvailable()` → 가짜 데이터 비교 | `check_nickname_available` RPC 호출 (아래 SQL 참고) |
 
 주의: 서버 호출은 비동기입니다. 연결할 때는 store.js 함수들을 `async`로 바꾸고
@@ -52,6 +63,10 @@ game.js 호출부에 `await`를 붙이는 작업이 함께 필요합니다.
 - [ ] store.js 안쪽을 위 교체 지점 표대로 서버 호출로 교체 + 비동기 전환
 - [ ] 게스트 기록 → 연동 계정으로 옮기는 흐름 테스트
 - [ ] 닉네임 중복·주 1회 변경 규칙이 서버에서도 지켜지는지 테스트
+- [ ] 마스코트 옷 구매·착용·벗기 후 다른 계정/기기 랭킹 프로필에도
+      착용 모습이 반영되는지 테스트
+- [ ] 장식 테마 구매·적용·해제 후 다른 기기에서도 매장 장식이
+      같은 상태로 이어지는지 테스트
 - [ ] 개인정보처리방침의 위탁 업체명을 "클라우드 서비스 제공업체"에서
       실제 업체명(Supabase)으로 갱신하고 시행일·문의 이메일 채우기
 - [ ] 배포 전 `js/game.js`의 `DEV_UNLOCK_ALL`을 `false`로 되돌렸는지 확인
@@ -67,7 +82,7 @@ game.js 호출부에 `await`를 붙이는 작업이 함께 필요합니다.
 ```sql
 -- ============================================================
 -- HY Food Tycoon 테이블 생성 SQL
--- profiles : 회원 프로필 (닉네임·성별·자산 단계)
+-- profiles : 회원 프로필 (닉네임·성별·자산 단계·마스코트 옷·장식 테마)
 -- saves    : 게임 진행 저장 (JSON 한 덩어리)
 -- rankings : 전체 랭킹 표시용 (누구나 읽기 가능)
 -- ============================================================
@@ -99,9 +114,48 @@ create table public.profiles (
   owner_gender text check (owner_gender in ('female', 'male')),
   asset_tier integer not null default -1
     check (asset_tier between -1 and 6),       -- -1=자산 없음, 0~6=자산 단계
+  -- 구매한 마스코트 옷 id 목록. 게임의 profile.ownedCostumes와 같은 값입니다.
+  -- saves JSON이 아니라 profiles 컬럼에 두면 기기가 바뀌어도 옷장이 이어지고,
+  -- 아래 제약으로 정해진 8종 id만 저장할 수 있습니다.
+  owned_costumes text[] not null default '{}'::text[]
+    check (
+      owned_costumes <@ array[
+        'burger', 'pizza', 'donut', 'sushi',
+        'ramen', 'dessert', 'icecream', 'bungeoppang'
+      ]::text[]
+      and cardinality(owned_costumes) <= 8
+    ),
+  -- 착용 중인 마스코트 옷 id. null이면 안 입은 기본 모습입니다.
+  -- 게임의 profile.equippedCostume 빈 문자열("")은 서버에 null로 저장합니다.
+  equipped_costume text
+    check (equipped_costume in (
+      'burger', 'pizza', 'donut', 'sushi',
+      'ramen', 'dessert', 'icecream', 'bungeoppang'
+    )),
+  -- 구매한 장식 테마 id 목록. 게임의 profile.ownedDecorations와 같은 값입니다.
+  -- 새 이벤트 장식을 추가하면 이 체크 제약의 id 목록에도 새 id를 넣습니다.
+  owned_decorations text[] not null default '{}'::text[]
+    check (
+      owned_decorations <@ array['christmas']::text[]
+      and cardinality(owned_decorations) <= 16
+    ),
+  -- 적용 중인 장식 테마 id. null이면 장식 없음입니다.
+  -- 게임의 profile.equippedDecoration 빈 문자열("")은 서버에 null로 저장합니다.
+  equipped_decoration text
+    check (equipped_decoration in ('christmas')),
   nickname_changed_at timestamptz,             -- 닉네임 주 1회 변경 제한용
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  -- 착용 중인 옷은 반드시 구매 목록 안에 있어야 합니다.
+  check (
+    equipped_costume is null
+    or equipped_costume = any (owned_costumes)
+  ),
+  -- 적용 중인 장식은 반드시 구매 목록 안에 있어야 합니다.
+  check (
+    equipped_decoration is null
+    or equipped_decoration = any (owned_decorations)
+  )
 );
 
 -- 정규화된 닉네임은 중복 불가 (빈 닉네임끼리는 겹쳐도 되게 부분 인덱스)
@@ -131,8 +185,10 @@ create trigger saves_set_updated_at
 -- ------------------------------------------------------------
 -- rankings: 전체 랭킹에 보여줄 값만 모아 둔 테이블.
 -- 누구나 읽을 수 있게 열어 두므로, 이메일 같은 개인정보는 넣지 않습니다.
--- 자산 장면은 nickname/asset_tier/owner_gender만으로
+-- 자산 장면은 nickname/asset_tier/owner_gender/equipped_costume만으로
 -- 보는 사람 기기에서 다시 그립니다 (사진 파일 저장 안 함).
+-- profiles는 본인만 읽을 수 있으므로, 다른 사람에게 보여줄 착용 상태는
+-- 공개 조회가 가능한 rankings에도 같은 값으로 복사해 둡니다.
 -- ------------------------------------------------------------
 create table public.rankings (
   user_id uuid primary key references auth.users (id) on delete cascade,
@@ -143,6 +199,13 @@ create table public.rankings (
   asset_tier integer not null default -1
     check (asset_tier between -1 and 6),
   owner_gender text check (owner_gender in ('female', 'male')),
+  -- 랭킹 프로필 장면 재현용 착용 마스코트 옷 id. null이면 기본 모습입니다.
+  -- profiles.equipped_costume을 바꿀 때 이 값도 같은 값으로 업서트합니다.
+  equipped_costume text
+    check (equipped_costume in (
+      'burger', 'pizza', 'donut', 'sushi',
+      'ramen', 'dessert', 'icecream', 'bungeoppang'
+    )),
   updated_at timestamptz not null default now()
 );
 
@@ -154,6 +217,132 @@ create trigger rankings_set_updated_at
   before update on public.rankings
   for each row execute function public.set_updated_at();
 ```
+
+## 이미 테이블을 만든 경우: 마스코트 옷·장식 테마 컬럼 추가 SQL
+
+위 테이블 생성 SQL을 마스코트 옷·장식 테마가 생기기 전에 이미 실행했다면, 테이블을
+다시 만들지 말고 아래 SQL만 추가로 실행하세요. 새로 만드는 경우에는 위
+생성 SQL에 이미 포함돼 있으므로 이 블록은 건너뛰면 됩니다.
+
+```sql
+-- profiles: 구매 목록(owned_costumes)과 착용 상태(equipped_costume)
+alter table public.profiles
+  add column if not exists owned_costumes text[] not null default '{}'::text[];
+
+alter table public.profiles
+  add column if not exists equipped_costume text;
+
+-- rankings: 다른 사람이 랭킹 프로필에서 볼 착용 상태
+alter table public.rankings
+  add column if not exists equipped_costume text;
+
+-- profiles: 장식 테마 구매 목록(owned_decorations)과 적용 상태(equipped_decoration)
+-- 장식은 내 매장에만 보이므로 rankings에는 복사하지 않습니다.
+alter table public.profiles
+  add column if not exists owned_decorations text[] not null default '{}'::text[];
+
+alter table public.profiles
+  add column if not exists equipped_decoration text;
+
+-- 정해진 마스코트 옷 8종 id만 저장되게 제약을 겁니다.
+-- 이미 같은 이름의 제약이 있으면 건너뜁니다.
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'profiles_owned_costumes_check'
+  ) then
+    alter table public.profiles
+      add constraint profiles_owned_costumes_check
+      check (
+        owned_costumes <@ array[
+          'burger', 'pizza', 'donut', 'sushi',
+          'ramen', 'dessert', 'icecream', 'bungeoppang'
+        ]::text[]
+        and cardinality(owned_costumes) <= 8
+      );
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'profiles_equipped_costume_check'
+  ) then
+    alter table public.profiles
+      add constraint profiles_equipped_costume_check
+      check (equipped_costume in (
+        'burger', 'pizza', 'donut', 'sushi',
+        'ramen', 'dessert', 'icecream', 'bungeoppang'
+      ));
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'profiles_equipped_costume_owned_check'
+  ) then
+    alter table public.profiles
+      add constraint profiles_equipped_costume_owned_check
+      check (
+        equipped_costume is null
+        or equipped_costume = any (owned_costumes)
+      );
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'profiles_owned_decorations_check'
+  ) then
+    alter table public.profiles
+      add constraint profiles_owned_decorations_check
+      check (
+        owned_decorations <@ array['christmas']::text[]
+        and cardinality(owned_decorations) <= 16
+      );
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'profiles_equipped_decoration_check'
+  ) then
+    alter table public.profiles
+      add constraint profiles_equipped_decoration_check
+      check (equipped_decoration in ('christmas'));
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'profiles_equipped_decoration_owned_check'
+  ) then
+    alter table public.profiles
+      add constraint profiles_equipped_decoration_owned_check
+      check (
+        equipped_decoration is null
+        or equipped_decoration = any (owned_decorations)
+      );
+  end if;
+
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'rankings_equipped_costume_check'
+  ) then
+    alter table public.rankings
+      add constraint rankings_equipped_costume_check
+      check (equipped_costume in (
+        'burger', 'pizza', 'donut', 'sushi',
+        'ramen', 'dessert', 'icecream', 'bungeoppang'
+      ));
+  end if;
+end;
+$$;
+```
+
+구매 목록은 `saves.save_data` JSON에 넣지 않고
+`profiles.owned_costumes text[]`에 저장하는 방식을 기준으로 합니다.
+마스코트 옷은 게임 진행분보다 사장님 프로필에 속하고, 착용 상태와 함께
+검증·동기화하기 쉽기 때문입니다. 공개 랭킹에는 구매 목록 전체를
+노출하지 않고, 장면 재현에 필요한 `equipped_costume`만 복사합니다.
+장식 테마도 같은 이유로 `profiles.owned_decorations text[]` +
+`equipped_decoration`에 저장하되, 내 매장에만 보이므로 공개 랭킹에는
+복사하지 않습니다.
 
 ## RLS(행 단위 보안) 정책 SQL
 
@@ -307,9 +496,40 @@ await supabase.auth.signInWithOtp({
 var session = (await supabase.auth.getSession()).data.session;
 
 // 내 프로필 조회/업서트 (loadProfileData/saveProfileData 교체)
-var profile = await supabase.from("profiles")
+// owned_costumes/equipped_costume은 게임 쪽 ownedCostumes/equippedCostume과,
+// owned_decorations/equipped_decoration은 ownedDecorations/equippedDecoration과
+// 같은 값이다. 안 입은/적용 안 한 상태("")는 서버에 null로 저장한다.
+var profileResult = await supabase.from("profiles")
   .select("*").eq("id", session.user.id).single();
-await supabase.from("profiles").upsert({ id: session.user.id, nickname: name });
+// profileResult.data의 owned_costumes/equipped_costume,
+// owned_decorations/equipped_decoration을 게임 프로필의
+// ownedCostumes/equippedCostume, ownedDecorations/equippedDecoration으로
+// 변환해 사용한다.
+// 아래 localProfile은 saveProfileData(profile)로 넘어온 게임 프로필이다.
+await supabase.from("profiles").upsert({
+  id: session.user.id,
+  nickname: localProfile.nickname,
+  owner_gender: localProfile.ownerGender,
+  asset_tier: localProfile.assetTier,
+  owned_costumes: localProfile.ownedCostumes || [],
+  equipped_costume: localProfile.equippedCostume || null,
+  owned_decorations: localProfile.ownedDecorations || [],
+  equipped_decoration: localProfile.equippedDecoration || null,
+});
+
+// 랭킹 행 업서트 (프로필 저장 시 함께 호출)
+// profiles는 본인만 읽을 수 있어, 다른 사람이 볼 착용 상태는
+// 공개 조회용 rankings에도 같은 값으로 복사한다.
+await supabase.from("rankings").upsert({
+  user_id: session.user.id,
+  nickname: localProfile.nickname,
+  total_sales: localProfile.totalSales,
+  best_level: localProfile.bestLevel,
+  shops_opened: openedShopCount,
+  asset_tier: localProfile.assetTier,
+  owner_gender: localProfile.ownerGender,
+  equipped_costume: localProfile.equippedCostume || null,
+});
 
 // 게임 저장 조회/업서트 (loadSaveRaw/saveSaveData 교체)
 var save = await supabase.from("saves")
@@ -318,11 +538,26 @@ await supabase.from("saves")
   .upsert({ user_id: session.user.id, save_data: saveJson });
 
 // 전체 랭킹 조회 (fetchRankings 교체)
-// 게임 쪽 행 모양 { nickname, shops, sales, gender, assetTier } 로 변환해서 반환
-var rows = await supabase.from("rankings")
-  .select("nickname, shops_opened, total_sales, owner_gender, asset_tier")
+// 게임 쪽 행 모양
+// { nickname, shops, sales, gender, assetTier, costume } 로 변환해서 반환한다.
+// costume에 equipped_costume을 넣어 주면 닉네임을 눌렀을 때
+// 그 사장님의 자산 장면이 마스코트 옷 입은 모습으로 다시 그려진다.
+var rankingResult = await supabase.from("rankings")
+  .select(
+    "nickname, shops_opened, total_sales, owner_gender, " +
+    "asset_tier, equipped_costume")
   .order("total_sales", { ascending: false })
   .limit(100);
+var rows = (rankingResult.data || []).map(function (row) {
+  return {
+    nickname: row.nickname,
+    shops: row.shops_opened,
+    sales: row.total_sales,
+    gender: row.owner_gender,
+    assetTier: row.asset_tier,
+    costume: row.equipped_costume || "",
+  };
+});
 
 // 닉네임 중복 검사 (checkNicknameAvailable 교체)
 var available = await supabase

@@ -1255,3 +1255,43 @@
   .tutorial-ico { width: 40px; height: 40px; border-radius: 12px; }
   .tutorial-ico svg { width: 24px; height: 24px; }
 }
+
+/* ---------- 상점 탭 / 마이페이지 옷장 ---------- */
+.shop-tabs { margin-bottom: 12px; }
+.asset-shop-list.hidden, .wardrobe-box.hidden { display: none; }
+.my-tabs { margin: 6px 0 2px; }
+.asset-shop-row.wearing { background: #eaf7e6; border-color: #58b368; }
+.asset-shop-row.wearing .asset-shop-buy:disabled {
+  background: #58b368; color: #fff;
+}
+.wardrobe-box {
+  margin: 6px 0 12px;
+  padding: 12px;
+  background: #fff8e7;
+  border: 2.5px solid #ead9b8;
+  border-radius: 18px;
+}
+.wardrobe-list { display: grid; gap: 8px; }
+.wardrobe-row {
+  display: flex; align-items: center; gap: 10px;
+  background: #fff; border: 2.5px solid #3a2417; border-radius: 14px;
+  padding: 9px 12px; text-align: left;
+}
+.wardrobe-row.wearing { background: #eaf7e6; border-color: #58b368; }
+.wardrobe-name { flex: 1; min-width: 0; font-size: 16px; color: #3a2417; }
+.wardrobe-name small { display: block; font-size: 12.5px; color: #8a6a52; }
+.wardrobe-btn {
+  flex: none; font-family: inherit; font-size: 14.5px; cursor: pointer;
+  min-height: 42px; padding: 7px 16px;
+  background: #e33e2b; color: #fff;
+  border: 2.5px solid #3a2417; border-radius: 12px;
+  box-shadow: 0 3px 0 #3a2417;
+}
+.wardrobe-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #3a2417; }
+.wardrobe-btn:disabled {
+  background: #58b368; color: #fff; cursor: default;
+  box-shadow: 0 3px 0 rgba(58, 36, 23, 0.35);
+}
+.wardrobe-btn.takeoff { background: #fff; color: #3a2417; }
+.wardrobe-empty { font-size: 14px; color: #8a6a52; text-align: center; padding: 8px 0 2px; }
+.wardrobe-note { font-size: 12.5px; color: #8a6a52; line-height: 1.45; margin: 10px 2px 0; }

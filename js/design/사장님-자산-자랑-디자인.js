@@ -18,8 +18,8 @@
    자산 7단계 · 가격표
      0 자전거    1,000원
      1 경차      10,000원
-     2 외제차    50,000원
-     3 스포츠카  200,000원   (이 단계부터 사장님 선글라스)
+     2 외제차    200,000원
+     3 스포츠카  400,000원   (이 단계부터 사장님 선글라스)
      4 요트      800,000원   (럭셔리 요트 + 물결 무대)
      5 경비행기  3,000,000원
      6 건물주    10,000,000원 (이 단계는 사장님 왕관)
@@ -545,8 +545,8 @@ function makeCharacter(opt) {
 var ASSETS = [
   { name: "자전거", price: 1000, bg: ["#8fd4ff", "#ffe9c9"], ground: 0x9fd66e },
   { name: "경차", price: 10000, bg: ["#ffc98a", "#fff0d6"], ground: 0xe6d3ae },
-  { name: "외제차", price: 50000, bg: ["#a8b8ff", "#ffe3ec"], ground: 0xc3c9e6 },
-  { name: "스포츠카", price: 200000, bg: ["#ff9e7a", "#ffe0c2"], ground: 0xe0b3a4 },
+  { name: "외제차", price: 200000, bg: ["#a8b8ff", "#ffe3ec"], ground: 0xc3c9e6 },
+  { name: "스포츠카", price: 400000, bg: ["#ff9e7a", "#ffe0c2"], ground: 0xe0b3a4 },
   { name: "요트", price: 800000, bg: ["#7ec8f7", "#ffe9c9"], ground: 0x3f9fd8 },
   { name: "경비행기", price: 3000000, bg: ["#8fd8ff", "#fff3d6"], ground: 0xd3dee6 },
   { name: "건물주", price: 10000000, bg: ["#ffb86e", "#fff0c2"], ground: 0xe6d3ae },

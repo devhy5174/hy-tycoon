@@ -266,6 +266,41 @@
   background: #ffffff;
   border-radius: 2px;
 }
+.icecream-ico {
+  width: 22px; height: 26px; flex: none; position: relative;
+  background: linear-gradient(#9fe8c9 0 42%, #d99a4e 42% 100%);
+  clip-path: polygon(8% 0, 92% 0, 82% 42%, 50% 100%, 18% 42%);
+  border-radius: 999px 999px 0 0;
+  filter: drop-shadow(0 0 0 #3a2417);
+}
+.icecream-ico::after {
+  content: "";
+  position: absolute; top: -1px; left: 50%;
+  transform: translateX(-50%);
+  width: 7px; height: 7px; border-radius: 50%;
+  background: #e33e2b;
+  border: 1.5px solid #3a2417;
+}
+.bungeoppang-ico {
+  width: 28px; height: 18px; border-radius: 999px; flex: none; position: relative;
+  background: #e8a94e;
+  border: 3px solid #3a2417;
+  box-shadow: 0 2px 0 rgba(58,36,23,.7);
+}
+.bungeoppang-ico::before {
+  content: "";
+  position: absolute; top: -6px; left: 50%;
+  transform: translateX(-50%);
+  width: 20px; height: 9px; border-radius: 999px 999px 4px 4px;
+  background: #ff9eb5;
+  border: 2.5px solid #3a2417; border-bottom: none;
+}
+.bungeoppang-ico::after {
+  content: "";
+  position: absolute; top: 5px; right: 4px;
+  width: 4px; height: 4px; border-radius: 50%;
+  background: #3a2417;
+}
 .new-dot {
   position: absolute;
   top: -7px;
@@ -341,6 +376,54 @@
   margin-top: 3px;
   word-break: keep-all;
   overflow-wrap: break-word;
+}
+
+/* ---------- 배달원 방향 안내 ----------
+   세로 화면에서는 정차 위치가 화면 아래쪽 밖에 있을 수 있어,
+   배달원이 보이지 않을 때만 가장자리에 붙어 방향을 가리킨다.
+   위치·회전·통통 튐은 game.js가 프레임마다 계산한다. */
+#deliveryDirection {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 10px 7px 12px;
+  background: #2ec4b6;
+  border: 3px solid #3a2417;
+  border-radius: 999px;
+  box-shadow: 0 4px 0 rgba(58, 36, 23, 0.75);
+  color: #fffbf0;
+  font-family: "Noto Sans KR", "Apple SD Gothic Neo", sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, -50%) scale(0.86);
+  transition:
+    opacity 0.16s,
+    visibility 0.16s,
+    transform 0.16s;
+}
+#deliveryDirection.show {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, -50%) scale(1);
+}
+.delivery-direction-arrow {
+  display: flex;
+  width: 22px;
+  height: 22px;
+  transform-origin: center;
+  will-change: transform;
+}
+.delivery-direction-arrow svg {
+  width: 100%;
+  height: 100%;
 }
 
 /* ---------- 플로팅 팝업 (+10 등) ---------- */
@@ -485,15 +568,18 @@
   .icon-btns {
     flex-basis: 100%;
     justify-content: flex-end;
-    /* 버튼 6개(가게·자산 상점·랭킹·배경음악·효과음·초기화) × 42px
-       + 간격 5 × 10px = 302px.
+    /* 버튼 7개(가게·상점·랭킹·마이페이지·배경음악·효과음·초기화) × 40px
+       + 간격 6 × 7px = 322px.
        최소 모바일 폭 360px에서도 좌우 패딩 24px을 빼고 336px가 남아
-       34px 여유로 겹치거나 넘치지 않는다. */
-    gap: 10px;
+       겹치거나 넘치지 않는다. */
+    gap: 7px;
   }
   .icon-btn {
     /* 좁은 화면에서도 버튼이 눌려 서로 겹치지 않게 크기 고정 */
-    flex: 0 0 42px;
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
   }
   #objective {
     font-size: 14.5px;
@@ -501,16 +587,40 @@
   }
 }
 @media (max-width: 340px) {
-  /* 초소형 화면: 버튼 6개가 넘치지 않게 간격·크기를 살짝 줄인다
-     (6 × 40px + 간격 5 × 6px = 270px, 320px 폭 가용 296px 안에 들어감) */
+  /* 초소형 화면: 버튼 7개가 넘치지 않게 간격·크기를 살짝 줄인다
+     (7 × 36px + 간격 6 × 5px = 282px, 320px 폭 가용 296px 안에 들어감) */
   .icon-btns {
-    gap: 6px;
+    gap: 5px;
   }
   .icon-btn {
-    flex: 0 0 40px;
-    width: 40px;
-    height: 40px;
-    min-height: 40px;
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+  }
+}
+/* 모바일 가로 화면: 높이가 낮아 목표 안내와 토스트가 HUD에 겹치거나
+   화면 밖으로 밀리기 쉬우므로, 안내 말풍선만 작게 맞춘다.
+   다만 너무 낮으면 화면 가운데 사장님 캐릭터를 가리므로,
+   HUD 아래쪽에 바짝 붙여 위로 올린다. 세로 화면 모습은 그대로 둔다. */
+@media (orientation: landscape) and (max-height: 500px) {
+  #objective {
+    top: calc(max(env(safe-area-inset-top, 0px), 8px) + 36px);
+    max-width: min(calc(100vw - 32px), 520px);
+    padding: 5px 13px;
+    font-size: 13.5px;
+    line-height: 1.25;
+  }
+  #toast {
+    top: calc(max(env(safe-area-inset-top, 0px), 8px) + 68px);
+    max-width: min(calc(100vw - 32px), 480px);
+    padding: 8px 16px 10px;
+    font-size: 15px;
+    line-height: 1.25;
+  }
+  #toast small {
+    font-size: 12.5px;
+    margin-top: 2px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

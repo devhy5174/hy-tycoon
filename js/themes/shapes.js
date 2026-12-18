@@ -391,6 +391,8 @@ export function makeFood(theme, tier) {
   if (theme.stackShape === "sushiTray") return makeSushiTray(tier);
   if (theme.stackShape === "ramenBowl") return makeRamenBowl(tier);
   if (theme.stackShape === "cakePlate") return makeCakePlate(tier);
+  if (theme.stackShape === "iceCreamCone") return makeIceCreamCone(tier);
+  if (theme.stackShape === "bungeoppang") return makeBungeoppang(tier);
   return makeBurger(tier);
 }
 export function makeSideItem(theme) {
@@ -399,6 +401,8 @@ export function makeSideItem(theme) {
   if (theme.stackShape === "sushiTray") return makeGreenTea();
   if (theme.stackShape === "ramenBowl") return makeWaterCup();
   if (theme.stackShape === "cakePlate") return makeCoffee();
+  if (theme.stackShape === "iceCreamCone") return makeMilkshake();
+  if (theme.stackShape === "bungeoppang") return makeYujaTea();
   return makeFries();
 }
 /* ── 스시 테마 ─────────────────────────────────── */
@@ -903,5 +907,212 @@ function makeCoffee() {
   handle.rotation.z = -Math.PI / 2;
   g.add(handle);
   _cyl(g, 0.17, 0.13, 0.02, 0, 0.01, 0, 0xffeef5, 20);
+  return g;
+}
+
+/* ── 아이스크림 테마 ─────────────────────────────── */
+/* 티어: 바닐라 → 딸기 → 초코 → 민트초코 → 무지개(3스쿱) → 골드 → 왕관
+   stackSpacing: 0.32 (콘 높이 ~0.36 + 스쿱이라 겹쳐 쌓임) */
+var ICE_SCOOP_COLORS = [
+  0xfff3d6, 0xff9eb5, 0x6b4226, 0x9fe8c9, 0xff9eb5, 0xffc93e, 0xfff3c4,
+];
+var ICE_SPRINKLE_COLORS = [
+  0xe33e2b, 0x58b368, 0x4aa3df, 0xffd23e, 0xff6b8a, 0xa855f7,
+];
+
+function _iceScoop(g, r, y, color, tier, seed) {
+  _sph(g, r, 0, y, 0, color, 1, 0.88, 1);
+  /* 스쿱 아래 흘러내림 방울 */
+  for (var d = 0; d < 5; d++) {
+    var da = (d / 5) * Math.PI * 2 + seed;
+    var drip = _sph(g, r * 0.2, Math.cos(da) * r * 0.88, y - r * 0.62,
+      Math.sin(da) * r * 0.88, color);
+    drip.scale.y = 1.5;
+  }
+  /* 스프링클 (티어 1부터) */
+  if (tier >= 1) {
+    for (var i = 0; i < 9; i++) {
+      var sa = (i / 9) * Math.PI * 2 + seed + i * 0.35;
+      var sr = r * (0.35 + (i % 3) * 0.24);
+      var sp = _box(g, 0.05, 0.016, 0.016, Math.cos(sa) * sr,
+        y + r * 0.8 - (i % 3) * 0.035, Math.sin(sa) * sr,
+        ICE_SPRINKLE_COLORS[i % ICE_SPRINKLE_COLORS.length]);
+      sp.rotation.y = sa + i * 0.6;
+    }
+  }
+}
+
+function makeIceCreamCone(tier) {
+  tier = Math.min(tier || 0, ICE_SCOOP_COLORS.length - 1);
+  var g = new THREE.Group();
+  /* 와플 콘 */
+  _cyl(g, 0.19, 0.035, 0.36, 0, 0.18, 0, tier >= 5 ? 0xe8a81e : 0xd99a4e, 18);
+  var rim = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.032, 10, 26),
+    _mat(tier >= 5 ? 0xffc93e : 0xe8b96e, 0.6));
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 0.36;
+  rim.castShadow = true;
+  g.add(rim);
+  /* 콘 격자 무늬 — 비스듬한 띠 두 개 */
+  [0.14, 0.24].forEach(function (y, i) {
+    var band = new THREE.Mesh(new THREE.TorusGeometry(0.19 - (0.36 - y) * 0.42, 0.014, 8, 24),
+      _mat(0xb5774a, 0.7));
+    band.rotation.x = Math.PI / 2;
+    band.position.y = y;
+    g.add(band);
+  });
+
+  if (tier === 4) {
+    /* 무지개 = 3스쿱 */
+    _iceScoop(g, 0.205, 0.46, 0xff9eb5, tier, 0.2);
+    _iceScoop(g, 0.185, 0.68, 0xffd23e, tier, 1.1);
+    _iceScoop(g, 0.16, 0.88, 0x9fe8c9, tier, 2.0);
+  } else {
+    _iceScoop(g, 0.215, 0.48, ICE_SCOOP_COLORS[tier], tier, tier * 0.7);
+  }
+  /* 민트초코 칩 */
+  if (tier === 3) {
+    for (var c = 0; c < 8; c++) {
+      var ca = (c / 8) * Math.PI * 2 + 0.4;
+      _sph(g, 0.026, Math.cos(ca) * 0.15, 0.6 - (c % 2) * 0.09,
+        Math.sin(ca) * 0.15, 0x3b2412, 1, 0.6, 1);
+    }
+  }
+  /* 체리 (딸기·왕관) */
+  if (tier === 1 || tier >= 6) {
+    var topY = tier >= 6 ? 0.7 : 0.68;
+    _sph(g, 0.055, 0.05, topY, 0.03, 0xe33e2b);
+    var stem = _cyl(g, 0.01, 0.01, 0.11, 0.08, topY + 0.07, 0.03, 0x58b368, 6);
+    stem.rotation.z = -0.4;
+  }
+  /* 왕관 (티어 6) */
+  if (tier >= 6) {
+    _cyl(g, 0.11, 0.13, 0.08, -0.04, 0.74, -0.02, 0xffd23e, 12);
+    for (var ci = 0; ci < 5; ci++) {
+      var cca = (ci / 5) * Math.PI * 2;
+      _sph(g, 0.038, -0.04 + Math.cos(cca) * 0.1, 0.81, -0.02 + Math.sin(cca) * 0.1, 0xffd23e);
+    }
+    _sph(g, 0.042, -0.04, 0.74, 0.1, 0xe33e2b);
+  }
+  return g;
+}
+
+function makeMilkshake() {
+  /* 밀크셰이크 사이드 — 분홍 셰이크 + 휘핑크림 + 체리 */
+  var g = new THREE.Group();
+  _cyl(g, 0.135, 0.1, 0.34, 0, 0.17, 0, 0xffc9d6, 16);
+  _cyl(g, 0.14, 0.125, 0.07, 0, 0.12, 0, 0xffffff, 16); /* 흰 띠 */
+  _sph(g, 0.13, 0, 0.37, 0, 0xffffff, 1, 0.65, 1); /* 휘핑크림 */
+  _sph(g, 0.09, 0.02, 0.44, 0, 0xffffff, 1, 0.7, 1);
+  _sph(g, 0.045, 0.03, 0.52, 0.02, 0xe33e2b); /* 체리 */
+  var straw = _cyl(g, 0.018, 0.018, 0.34, -0.07, 0.5, 0, 0xff6b8a, 8);
+  straw.rotation.z = 0.25;
+  return g;
+}
+
+/* ── 붕어빵 테마 ─────────────────────────────────── */
+/* 티어: 팥 → 슈크림 → 초코 → 치즈 → 피자 → 골드 → 왕관
+   종이봉투에 담긴 붕어빵, 등에 티어별 크림 + 뿌링클 (양면)
+   stackSpacing: 0.26 */
+var BUNGEO_CREAM_COLORS = [
+  0x7a2e3a /* 팥 버건디 */, 0xfff3d6 /* 슈크림 아이보리 */,
+  0x4a2912 /* 초코 */, 0xff8c42 /* 치즈 오렌지 */,
+  0xc22e1f /* 피자 토마토 레드 */, 0xffc93e /* 골드 */,
+  0xff9eb5 /* 왕관 딸기 핑크 */,
+];
+var BUNGEO_BODY_COLORS = [
+  0xe8a94e, 0xf2b96e, 0xd99a4e, 0xf2b96e, 0xe8a94e, 0xf5b81e, 0xf5b81e,
+];
+
+function makeBungeoppang(tier) {
+  tier = Math.min(tier || 0, BUNGEO_CREAM_COLORS.length - 1);
+  var g = new THREE.Group();
+  var cream = BUNGEO_CREAM_COLORS[tier];
+  var body = BUNGEO_BODY_COLORS[tier];
+
+  /* 종이봉투 */
+  _box(g, 0.46, 0.34, 0.18, 0, 0.17, 0, 0xf7e8c9);
+  _box(g, 0.48, 0.07, 0.2, 0, 0.335, 0, tier >= 5 ? 0xffc93e : 0x14555a); /* 접힌 입구 띠 */
+  [1, -1].forEach(function (side) {
+    var logo = _cyl(g, 0.075, 0.075, 0.016, 0, 0.17, side * 0.095, 0xc96a1e, 18);
+    logo.rotation.x = Math.PI / 2;
+    _sph(g, 0.03, 0, 0.17, side * 0.105, 0xfff3d6, 1.3, 0.8, 0.4);
+  });
+
+  /* 붕어빵 몸통 — 납작하고 둥글게, 봉투 위로 머리가 나옴 */
+  var fish = new THREE.Group();
+  fish.position.set(0, 0.52, 0);
+  fish.rotation.z = -0.08;
+  g.add(fish);
+  _sph(fish, 0.21, 0.02, 0, 0, body, 1.35, 0.88, 0.42);
+  /* 꼬리 */
+  var tail = _box(fish, 0.16, 0.24, 0.07, -0.32, 0.02, 0, body);
+  tail.rotation.z = 0.5;
+  var tail2 = _box(fish, 0.16, 0.24, 0.07, -0.32, -0.06, 0, body);
+  tail2.rotation.z = -0.35;
+  /* 등지느러미 */
+  var fin = _sph(fish, 0.09, -0.05, 0.17, 0, body, 1.6, 0.55, 0.35);
+  fin.rotation.z = 0.25;
+
+  /* 양면: 크림 + 흘러내림 + 뿌링클 + 눈 + 비늘 줄 */
+  [1, -1].forEach(function (side) {
+    var z = side * 0.082;
+    /* 등에 얹힌 크림 — 몸통 윗면을 덮는 납작한 덩어리 */
+    _sph(fish, 0.185, 0.02, 0.07, z, cream, 1.3, 0.72, 0.32);
+    /* 크림 흘러내림 방울 */
+    [[-0.16, -0.03], [0.0, -0.07], [0.16, -0.02]].forEach(function (p) {
+      var drip = _sph(fish, 0.038, p[0], p[1], z + side * 0.01, cream, 1, 1.5, 0.5);
+    });
+    /* 알록달록 뿌링클 */
+    for (var i = 0; i < 10; i++) {
+      var sx = -0.17 + (i % 5) * 0.085;
+      var sy = 0.13 - Math.floor(i / 5) * 0.09 + (i % 2) * 0.02;
+      var sp = _box(fish, 0.05, 0.015, 0.015, sx, sy, z + side * 0.045,
+        ICE_SPRINKLE_COLORS[(i + tier) % ICE_SPRINKLE_COLORS.length]);
+      sp.rotation.z = i * 0.7;
+    }
+    /* 눈 + 입 */
+    _sph(fish, 0.028, 0.2, 0.04, z + side * 0.02, 0x3a2417, 1, 1, 0.5);
+    _sph(fish, 0.032, 0.27, -0.05, z + side * 0.015, 0xb5774a, 0.8, 0.6, 0.4);
+    /* 비늘 줄 두 개 */
+    [-0.08, 0.06].forEach(function (x) {
+      var arc = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.011, 6, 18, Math.PI),
+        _mat(0xc9823e, 0.7));
+      arc.position.set(x, -0.04, z + side * 0.03);
+      arc.rotation.z = Math.PI;
+      if (side < 0) arc.rotation.y = Math.PI;
+      fish.add(arc);
+    });
+  });
+
+  /* 왕관 (티어 6) */
+  if (tier >= 6) {
+    _cyl(g, 0.1, 0.12, 0.08, 0.08, 0.78, 0, 0xffd23e, 12);
+    for (var ci = 0; ci < 5; ci++) {
+      var ca = (ci / 5) * Math.PI * 2;
+      _sph(g, 0.038, 0.08 + Math.cos(ca) * 0.095, 0.85, Math.sin(ca) * 0.095, 0xffd23e);
+    }
+    _sph(g, 0.042, 0.08, 0.78, 0.11, 0xe33e2b);
+  }
+  return g;
+}
+
+function makeYujaTea() {
+  /* 유자차 사이드 — 노란 차 + 유자 조각 + 김 */
+  var g = new THREE.Group();
+  _cyl(g, 0.13, 0.1, 0.26, 0, 0.13, 0, 0x14555a, 16); /* 컵 (딥틸) */
+  _cyl(g, 0.115, 0.115, 0.02, 0, 0.255, 0, 0xf2c14e, 16); /* 차 표면 */
+  _cyl(g, 0.132, 0.12, 0.05, 0, 0.19, 0, 0xfff3c4, 16); /* 크림 띠 */
+  var slice = _cyl(g, 0.05, 0.05, 0.018, 0.07, 0.28, 0.05, 0xffd23e, 14);
+  slice.rotation.x = 0.5;
+  _sph(g, 0.028, -0.04, 0.27, -0.03, 0xffe9a8, 1, 0.6, 1); /* 유자 건더기 */
+  var s1 = _sph(g, 0.033, -0.03, 0.36, 0, 0xffffff, 1, 1.4, 1);
+  var s2 = _sph(g, 0.026, 0.04, 0.44, 0.02, 0xffffff, 1, 1.4, 1);
+  s1.material = s1.material.clone();
+  s1.material.transparent = true;
+  s1.material.opacity = 0.45;
+  s2.material = s2.material.clone();
+  s2.material.transparent = true;
+  s2.material.opacity = 0.35;
   return g;
 }

@@ -13,13 +13,18 @@
                              (인증 메일 발송 → 링크 클릭 시 로그인 완료)
      - loadProfileData() / saveProfileData()
                            : profiles 테이블 한 줄 조회/업서트로 교체
+                             (owned_costumes/owned_decorations 구매 목록,
+                              equipped_costume 착용·equipped_decoration
+                              장식 적용 상태 포함)
      - loadSaveRaw() / saveSaveData() / clearSaveData()
                            : saves 테이블의 JSON 한 덩어리(data 컬럼)
                              조회/업서트/삭제로 교체.
                              게스트 기록을 연동 계정으로 옮길 때도
                              이 JSON을 그대로 올리면 된다.
      - fetchRankings()     : rankings 테이블 조회로 교체
-                             (sales 내림차순, 아래 가짜 데이터와 같은 모양)
+                             (sales 내림차순, 아래 가짜 데이터와 같은 모양.
+                              equipped_costume을 costume으로 변환해
+                              다른 사람 프로필 장면에 마스코트 옷을 반영)
      - checkNicknameAvailable()
                            : profiles 테이블에서 닉네임 중복 조회로 교체
                              (정규화한 닉네임 기준 unique 검사)
@@ -170,8 +175,10 @@ export var DataStore = {
 
   /* ── 전체 랭킹 ─────────────────────────────────────────
      지금은 가짜 데이터다. 각 행 모양:
-     { nickname, shops(연 가게 수), sales(누적 매출), gender, assetTier }
-     자산 장면은 이 값만으로 보는 사람 기기에서 다시 그린다. */
+     { nickname, shops(연 가게 수), sales(누적 매출), gender, assetTier,
+       costume(착용 중인 마스코트 옷 id, 없으면 생략/빈 문자열) }
+     자산 장면은 이 값만으로 보는 사람 기기에서 다시 그린다.
+     서버 연결 시 rankings.equipped_costume을 costume으로 변환한다. */
   fetchRankings: function () {
     return [
       { nickname: "치즈버거왕", shops: 5, sales: 142000, gender: "male", assetTier: 4 },

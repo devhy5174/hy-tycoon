@@ -7,8 +7,43 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
     />
     <meta name="color-scheme" content="light" />
-    <link rel="icon" href="data:," />
+    <link rel="icon" type="image/webp" href="favicon.webp" />
+    <link rel="apple-touch-icon" type="image/webp" href="favicon.webp" />
     <title>HY Food Tycoon · 가게 타이쿤</title>
+    <meta
+      name="description"
+      content="음식 쌓아 서빙하고 지점 늘리는 가게 타이쿤"
+    />
+    <!-- 카톡 등 공유 미리보기(OG) 설정
+         카톡은 절대 URL이 아니면 미리보기 이미지를 못 가져오므로
+         og:image, twitter:image, og:url에 배포 주소를 절대 주소로 넣었습니다.
+         도메인이 바뀌면 아래 세 곳의 주소를 함께 바꾸세요. -->
+    <meta property="og:title" content="HY Food Tycoon" />
+    <meta
+      property="og:description"
+      content="음식 쌓아 서빙하고 지점 늘리는 가게 타이쿤"
+    />
+    <meta property="og:type" content="website" />
+    <meta
+      property="og:url"
+      content="https://delicate-pond-f4ec.hello-hywebstudio.workers.dev/"
+    />
+    <meta
+      property="og:image"
+      content="https://delicate-pond-f4ec.hello-hywebstudio.workers.dev/og-image.jpg"
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="HY Food Tycoon" />
+    <meta
+      name="twitter:description"
+      content="음식 쌓아 서빙하고 지점 늘리는 가게 타이쿤"
+    />
+    <meta
+      name="twitter:image"
+      content="https://delicate-pond-f4ec.hello-hywebstudio.workers.dev/og-image.jpg"
+    />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -50,19 +85,6 @@
               </svg>
               <span class="new-dot hidden" id="shopNewDot">NEW</span>
             </button>
-            <button class="icon-btn" id="assetShopBtn" aria-label="자산 상점 열기">
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <path d="M5.5 8h13l-1.1 12.5H6.6z" />
-                <path d="M9 10.5V6.8a3 3 0 0 1 6 0v3.7" />
-              </svg>
-            </button>
             <button class="icon-btn" id="rankBtn" aria-label="랭킹 보기">
               <svg
                 viewBox="0 0 24 24"
@@ -75,6 +97,32 @@
                 <path d="M7 4h10v5a5 5 0 0 1-10 0z" />
                 <path d="M7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4" />
                 <path d="M12 14v3M8.5 20h7M10 17h4l.6 3H9.4z" />
+              </svg>
+            </button>
+            <button class="icon-btn" id="assetShopBtn" aria-label="상점 열기">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M5.5 8h13l-1.1 12.5H6.6z" />
+                <path d="M9 10.5V6.8a3 3 0 0 1 6 0v3.7" />
+              </svg>
+            </button>
+            <button class="icon-btn" id="myPageBtn" aria-label="마이페이지 열기">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <circle cx="12" cy="8" r="3.6" />
+                <path d="M5 20c1.2-3.4 3.8-5 7-5s5.8 1.6 7 5" />
               </svg>
             </button>
             <button
@@ -120,6 +168,8 @@
         <span class="sushi-ico" id="carrySushiIco" style="display: none"></span>
         <span class="ramen-ico" id="carryRamenIco" style="display: none"></span>
         <span class="cake-ico" id="carryCakeIco" style="display: none"></span>
+        <span class="icecream-ico" id="carryIcecreamIco" style="display: none"></span>
+        <span class="bungeoppang-ico" id="carryBungeoppangIco" style="display: none"></span>
         <span id="carryNum">0 / 5</span>
       </div>
       <!-- 설정 버튼: 오른쪽 아래 고정. 조이스틱은 화면 드래그라 버튼 위 탭과 겹치지 않는다 -->
@@ -145,6 +195,23 @@
         </svg>
       </button>
       <div id="toast"></div>
+      <!-- 배달원이 화면 밖에 있을 때만 가장자리에서 방향을 알려준다 -->
+      <div id="deliveryDirection" aria-hidden="true">
+        <span class="delivery-direction-label">배달</span>
+        <span class="delivery-direction-arrow">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="3"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M4 12h15" />
+            <path d="m13 5 7 7-7 7" />
+          </svg>
+        </span>
+      </div>
       <div id="popups"></div>
     </div>
 
@@ -190,7 +257,7 @@
         </div>
         <button class="big-btn" id="startBtn">가게 열기</button>
         <button class="ghost-btn rank-link" id="startRankBtn">
-          내 랭킹 보기
+          마이페이지 보기
         </button>
         <div class="start-account">
           <p class="start-guest-notice" id="startGuestNotice">
@@ -220,19 +287,34 @@
       </div>
     </div>
 
+    <!-- 전체 랭킹: 내 기록은 마이페이지로 옮겼다 -->
     <div class="overlay hidden" id="rankOverlay">
-      <div class="card rank-card" role="dialog" aria-label="랭킹">
+      <div class="card rank-card" role="dialog" aria-label="전체 랭킹">
         <button class="rank-close" id="rankClose" aria-label="랭킹 닫기">✕</button>
         <span class="badge">랭킹</span>
-        <h1>사장님 <span class="red">랭킹</span></h1>
+        <h1>전체 <span class="red">랭킹</span></h1>
 
-        <div class="rank-tabs">
-          <button class="rank-tab active" id="tabMyRecord">내 기록</button>
-          <button class="rank-tab" id="tabGlobal">전체 랭킹</button>
+        <!-- 전체 랭킹 패널: 리스트만 스크롤, 내 순위는 아래 고정 -->
+        <div class="rank-panel" id="panelGlobal">
+          <div class="grank-list" id="grankList"></div>
+          <div class="grank-footer">
+            <div class="grank-footer-label">내 순위</div>
+            <div id="grankMyRow"></div>
+          </div>
         </div>
 
-        <!-- 내 기록 패널 -->
-        <div class="rank-panel" id="panelMyRecord">
+        <button class="big-btn" id="rankDone">닫기</button>
+      </div>
+    </div>
+
+    <!-- 마이페이지: 내 기록 + 스타일/장식 탭 (옷 입기·장식 적용) -->
+    <div class="overlay hidden" id="myPageOverlay">
+      <div class="card rank-card" role="dialog" aria-label="마이페이지">
+        <button class="rank-close" id="myPageClose" aria-label="마이페이지 닫기">✕</button>
+        <span class="badge">마이페이지</span>
+        <h1>내 <span class="red">기록</span></h1>
+
+        <div class="rank-panel" id="panelMyPage">
           <!-- 프로필 헤더 -->
           <div class="profile-header">
             <div class="profile-nick-row">
@@ -271,19 +353,32 @@
           </div>
           <!-- 요약 한 줄 -->
           <p class="profile-summary" id="profileSummary">서빙 0개 · 직원 0명</p>
-          <p class="rank-note">전체 랭킹은 서버 연결 후 열려요</p>
-        </div>
-
-        <!-- 전체 랭킹 패널 -->
-        <div class="rank-panel hidden" id="panelGlobal">
-          <div class="grank-list" id="grankList"></div>
-          <div class="grank-footer">
-            <div class="grank-footer-label">내 순위</div>
-            <div id="grankMyRow"></div>
+          <!-- 스타일/장식 탭: 마스코트 옷 입기와 장식 테마 적용을 분리 -->
+          <div class="rank-tabs shop-tabs my-tabs">
+            <button class="rank-tab active" id="tabMyStyle">스타일</button>
+            <button class="rank-tab" id="tabMyDecor">장식</button>
+          </div>
+          <!-- 마스코트 옷장: 구매한 옷 입고 벗기 -->
+          <div class="wardrobe-box" id="myStylePanel">
+            <div class="asset-heading">
+              <span>마스코트 옷장</span>
+              <span class="asset-tier-label" id="wardrobeCount">0벌</span>
+            </div>
+            <div class="wardrobe-list" id="wardrobeList"></div>
+            <p class="wardrobe-note">마스코트 옷은 상점 스타일 탭에서 살 수 있어요. 구매하면 바로 입혀져요.</p>
+          </div>
+          <!-- 장식 테마: 구매한 장식 켜고 끄기 -->
+          <div class="wardrobe-box hidden" id="myDecorPanel">
+            <div class="asset-heading">
+              <span>장식 테마</span>
+              <span class="asset-tier-label" id="decorCount">0개</span>
+            </div>
+            <div class="wardrobe-list" id="decorList"></div>
+            <p class="wardrobe-note">장식은 상점 장식 탭에서 살 수 있어요. 구매하면 바로 매장에 적용돼요.</p>
           </div>
         </div>
 
-        <button class="big-btn" id="rankDone">닫기</button>
+        <button class="big-btn" id="myPageDone">닫기</button>
       </div>
     </div>
 
@@ -315,24 +410,32 @@
       </div>
     </div>
 
-    <!-- 자산 상점: 자산 7단계를 돌아가는 3D 미리보기 리스트로 보여준다 -->
+    <!-- 상점: 자산/스타일/장식 탭을 돌아가는 3D 미리보기 리스트로 보여준다 -->
     <div class="overlay hidden" id="assetShopOverlay">
-      <div class="card asset-shop-card" role="dialog" aria-label="자산 상점">
-        <button class="rank-close" id="assetShopClose" aria-label="자산 상점 닫기">
+      <div class="card asset-shop-card" role="dialog" aria-label="상점">
+        <button class="rank-close" id="assetShopClose" aria-label="상점 닫기">
           ✕
         </button>
-        <span class="badge">자산 상점</span>
-        <h1>사장님 <span class="red">자산</span> 상점</h1>
+        <span class="badge">상점</span>
+        <h1>사장님 <span class="red">상점</span></h1>
+        <div class="rank-tabs shop-tabs">
+          <button class="rank-tab active" id="tabShopAsset">자산</button>
+          <button class="rank-tab" id="tabShopStyle">스타일</button>
+          <button class="rank-tab" id="tabShopDecor">장식</button>
+        </div>
         <div class="asset-shop-total">
           <div class="asset-shop-total-label">내 전체 금액 (모든 가게 합산)</div>
           <div class="asset-shop-total-num" id="assetShopTotal">0</div>
           <div class="asset-shop-breakdown" id="assetShopBreakdown"></div>
           <p class="asset-shop-note">
             구매하면 지금 플레이 중인 가게 돈부터 쓰고, 부족하면 다른 가게
-            돈에서 이어서 차감해요. 자산은 순서대로만 살 수 있어요.
+            돈에서 이어서 차감해요. 자산은 순서대로만 살 수 있고,
+            마스코트 옷은 사면 바로 입혀지고, 장식은 사면 바로 매장에 적용돼요.
           </p>
         </div>
         <div class="asset-shop-list" id="assetShopList"></div>
+        <div class="asset-shop-list hidden" id="styleShopList"></div>
+        <div class="asset-shop-list hidden" id="decorShopList"></div>
         <button class="big-btn" id="assetShopDone">닫기</button>
       </div>
     </div>
@@ -351,14 +454,15 @@
           </div>
           <div class="tutorial-row"><span class="tutorial-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></span><span><b>움직이기</b><small>드래그 조이스틱으로 이동해요</small></span></div>
           <div class="tutorial-row"><span class="tutorial-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5 5.4 4h13.2L20 10.5a2.9 2.9 0 0 1-5.7.8 3 3 0 0 1-4.6 0 2.9 2.9 0 0 1-5.7-.8z"/><path d="M5.5 13.5V20h13v-6.5M9.5 20v-4.5h5V20"/></svg></span><span><b>지점 해금</b><small>매장 확장 4차마다 새 지점이 열려요</small></span></div>
-          <div class="tutorial-row"><span class="tutorial-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4M12 14v3M8.5 20h7M10 17h4l.6 3H9.4z"/></svg></span><span><b>자산 자랑</b><small>번 돈으로 상점에서 자산을 사서 랭킹에 자랑해요</small></span></div>
+          <div class="tutorial-row"><span class="tutorial-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4M12 14v3M8.5 20h7M10 17h4l.6 3H9.4z"/></svg></span><span><b>자산 자랑</b><small>번 돈으로 상점에서 자산과 마스코트 옷을 사서 마이페이지에 자랑해요</small></span></div>
+          <div class="tutorial-row"><span class="tutorial-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17" r="3"/><circle cx="18.5" cy="17" r="3"/><path d="M5.5 17h6l2.5-7h3M8 10h4l1.5 7"/></svg></span><span><b>배달 주문</b><small>확장하면 가끔 배달원이 와요. 시간 안에 음식을 전하면 1.5배 보상!</small></span></div>
           <div class="tutorial-row"><span class="tutorial-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M10.5 7.5v6M7.5 10.5h6"/></svg></span><span><b>줌</b><small>두 손가락으로 확대, 두 번 탭하면 원래대로 돌아와요</small></span></div>
         </div>
         <button class="big-btn" id="tutorialDone">시작하기</button>
       </div>
     </div>
 
-    <!-- 설정 팝업: 게임 설명·소리·진동·닉네임·초기화·개인정보처리방침·이용약관·버전·제작자.
+    <!-- 설정 팝업: 게임 설명·소리·진동·그림자·닉네임·초기화·개인정보처리방침·이용약관·버전·제작자.
          방침/약관 버튼을 누르면 같은 팝업 안에서 문서 전문이 스크롤로 보인다. -->
     <div class="overlay hidden" id="settingsOverlay">
       <div class="card settings-card" role="dialog" aria-label="설정">
@@ -418,6 +522,22 @@
               role="switch"
               aria-checked="true"
               aria-label="진동 켜기/끄기"
+            >
+              <span class="toggle-knob"></span>
+            </button>
+          </div>
+          <div class="settings-row">
+            <span class="settings-label"
+              >그림자<small
+                >그림자를 끄면 더 가볍게 돌아가요. 버벅거리면 꺼보세요</small
+              ></span
+            >
+            <button
+              class="toggle-btn"
+              id="setShadowToggle"
+              role="switch"
+              aria-checked="true"
+              aria-label="그림자 켜기/끄기"
             >
               <span class="toggle-knob"></span>
             </button>
