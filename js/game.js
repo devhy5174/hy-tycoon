@@ -16,6 +16,12 @@ import {
 } from "./data/balance.js"; /* 경제 밸런스 중앙 설정 */
 import { DataStore } from "./data/store.js"; /* 저장·랭킹·계정 데이터 계층 */
 import { makeFood, makeSideItem, makeCompanionDrink } from "./themes/shapes.js";
+import {
+  INTRO_BURGER_COUNT,
+  introBurgerState,
+  introShouldFinish,
+  introTypingText,
+} from "./design/intro.js"; /* 접속 인트로 타이밍·타이핑 로직 */
 
 ("use strict");
 window.addEventListener("error", function (e) {
@@ -327,7 +333,11 @@ var STORE_NW = {
 var KITCHEN_ALCOVE_DEPTH = 0.75; /* 바닥 한 줄 깊이 */
 var KITCHEN_ALCOVE_EAST_X = 2.35; /* 알코브 동쪽 끝(꺾인 벽 중심) */
 var KITCHEN_WALL_Z = STORE_NW.z - KITCHEN_ALCOVE_DEPTH - 0.02; /* 주방 뒤쪽 벽 중심 z=-6.07 */
-var BOUNDS = { x: 6.05, zMin: -4.55, zMax: 4.65 };
+/* 이동 가능 범위. 서쪽 벽(x=-6.72, 안쪽면 -6.58)과 북쪽은 확장과
+   무관하게 고정이고, 동쪽(x)·남쪽(zMax)만 확장에 따라 넓어진다.
+   서쪽을 -x로 계산하면 확장할수록 서쪽 경계가 벽 밖으로 밀려나
+   캐릭터가 서쪽 벽을 통과하므로 xMin을 따로 고정한다. */
+var BOUNDS = { xMin: -6.05, x: 6.05, zMin: -4.55, zMax: 4.65 };
 var KITCHEN_ZONE = { x1: -5.6, x2: -0.4, z1: -3.7, z2: -2.15 };
 var ENTRANCE = { x: 3.9, z: 5.9 };
 
@@ -2096,44 +2106,104 @@ function moveChar(c, tx, tz, speed, dt, arriveDist) {
   var dx = tx - p.x,
     dz = tz - p.z,
     d = Math.sqrt(dx * dx + dz * dz);
-  if (d <= (arriveDist || 0.12)) {
+  var arrive = arriveDist || 0.12;
+  if (d <= arrive) {
     c.moving = false;
     c.speedNow = 0;
+    c._avoidSign = 0;
     return true;
   }
   var step = Math.min(d, speed * dt);
-  p.x += (dx / d) * step;
-  p.z += (dz / d) * step;
+  var ux = dx / d,
+    uz = dz / d;
+  /* 한 번에 크게 움직이면 모서리를 파고들 수 있어 잘게 나눠 충돌을 본다 */
+  var subSteps = Math.max(1, Math.ceil(step / 0.12));
+  var subStep = step / subSteps;
+  for (var s = 0; s < subSteps; s++) {
+    var beforeX = p.x,
+      beforeZ = p.z;
+    p.x += ux * subStep;
+    p.z += uz * subStep;
+    resolveCollisions(p, 0.34, beforeZ);
+    var movedX = p.x - beforeX,
+      movedZ = p.z - beforeZ;
+    var moved = Math.sqrt(movedX * movedX + movedZ * movedZ);
+    /* 장애물 정면에 막혀 거의 못 움직이면 옆으로 미끄러져 돌아간다.
+       방향은 한 번 정하면 도착할 때까지 유지해 좌우로 흔들리지 않는다. */
+    if (moved < subStep * 0.3 && d - step > arrive) {
+      if (!c._avoidSign) c._avoidSign = ux + uz >= 0 ? 1 : -1;
+      p.x += -uz * c._avoidSign * subStep * 0.9;
+      p.z += ux * c._avoidSign * subStep * 0.9;
+      resolveCollisions(p, 0.34, beforeZ);
+    }
+  }
   c.facing = lerpAngle(c.facing, Math.atan2(dx, dz), Math.min(1, dt * 12));
   c.moving = true;
   c.speedNow = speed;
-  resolveCollisions(p, 0.34);
-  return d - step <= (arriveDist || 0.12);
+  var remainX = tx - p.x,
+    remainZ = tz - p.z;
+  if (Math.sqrt(remainX * remainX + remainZ * remainZ) <= arrive) {
+    c._avoidSign = 0;
+    return true;
+  }
+  return d - step <= arrive;
 }
 
-/* 충돌 */
+/* 충돌: 벽·바닥 가장자리(BOUNDS), 주방 카운터+사이드 스테이션(사각형),
+   테이블·화분·입구 기둥·배달원(원형 tableObstacles)을 통과하지 못하게
+   위치를 밀어낸다. 사장(조이스틱·WASD·탭)과 직원·손님이 모두 여기를
+   거친다. 배달원 본인은 문으로 들어오는 연출이라 직접 움직인다. */
 var tableObstacles = [];
-function resolveCollisions(p, r) {
-  p.x = clamp(p.x, -BOUNDS.x, BOUNDS.x);
-  p.z = clamp(
-    p.z,
-    BOUNDS.zMin,
-    Math.max(BOUNDS.zMax, p.z > BOUNDS.zMax ? BOUNDS.zMax + 2.35 : BOUNDS.zMax),
-  );
-  if (p.z > BOUNDS.zMax && Math.abs(p.x - ENTRANCE.x) > 1.1) p.z = BOUNDS.zMax;
-  /* 주방 카운터 */
-  if (p.x > -6.1 && p.x < 2.0 && p.z < -3.55 && p.z > -5.2) p.z = -3.55;
-  for (var i = 0; i < tableObstacles.length; i++) {
-    var o = tableObstacles[i];
-    var dx = p.x - o.x,
-      dz = p.z - o.z,
-      d = Math.sqrt(dx * dx + dz * dz),
-      min = o.r + r;
-    if (d < min && d > 0.0001) {
-      p.x = o.x + (dx / d) * min;
-      p.z = o.z + (dz / d) * min;
+function clampToBounds(p, prevZ) {
+  p.x = clamp(p.x, BOUNDS.xMin, BOUNDS.x);
+  if (p.z > BOUNDS.zMax) {
+    /* 남쪽은 입구 통로로만 나갈 수 있다. 통로 밖에서 남쪽 경계를
+       넘으려 하면 경계에서 막고, 이미 통로로 나가 있는 캐릭터가
+       옆으로 벗어나려 하면 통로 너비 안에서 막는다(순간이동 방지). */
+    var wasOutside = typeof prevZ === "number" && prevZ > BOUNDS.zMax;
+    if (wasOutside || Math.abs(p.x - ENTRANCE.x) <= 1.1) {
+      p.x = clamp(p.x, ENTRANCE.x - 1.1, ENTRANCE.x + 1.1);
+      p.z = Math.min(p.z, BOUNDS.zMax + 2.35);
+    } else {
+      p.z = BOUNDS.zMax;
     }
   }
+  p.z = Math.max(p.z, BOUNDS.zMin);
+}
+function resolveCollisions(p, r, prevZ) {
+  /* 원형 장애물이 벽 쪽으로 밀어낼 수 있어 두 번 반복하고
+     마지막에 경계로 다시 고정한다. */
+  for (var round = 0; round < 2; round++) {
+    clampToBounds(p, prevZ);
+    /* 주방 카운터+사이드 스테이션 뒤쪽 전체를 금지 구역으로 본다.
+       서쪽·북쪽은 벽이라 남쪽(홀 쪽)이나 동쪽 끝으로만 밀어낸다.
+       동쪽 끝으로 돌아 카운터 뒤로 들어가는 것도 여기서 막힌다. */
+    var counterX2 = 1.98 + r,
+      counterZ2 = -3.68 + r;
+    if (p.x > -6.58 - r && p.x < counterX2 && p.z < counterZ2 && p.z > -6.07 - r) {
+      var pushSouth = counterZ2 - p.z;
+      var pushEast = counterX2 - p.x;
+      if (pushEast < pushSouth) p.x = counterX2;
+      else p.z = counterZ2;
+    }
+    for (var i = 0; i < tableObstacles.length; i++) {
+      var o = tableObstacles[i];
+      var dx = p.x - o.x,
+        dz = p.z - o.z,
+        d = Math.sqrt(dx * dx + dz * dz),
+        min = o.r + r;
+      if (d < min) {
+        if (d > 0.0001) {
+          p.x = o.x + (dx / d) * min;
+          p.z = o.z + (dz / d) * min;
+        } else {
+          /* 정확히 중심에 겹친 경우 남쪽으로 빼낸다 */
+          p.z = o.z + min;
+        }
+      }
+    }
+  }
+  clampToBounds(p, prevZ);
 }
 
 /* ============================================================ 환경 */
@@ -3315,6 +3385,14 @@ function buildEnvironment() {
   cyl(entranceGroup, 0.14, 0.14, 2.2, ENTRANCE.x + 1.25, 1.1, 5.15, C.accent);
   sph(entranceGroup, 0.22, ENTRANCE.x - 1.25, 2.32, 5.15, 0xffd23e);
   sph(entranceGroup, 0.22, ENTRANCE.x + 1.25, 2.32, 5.15, 0xffd23e);
+  /* 입구 기둥 충돌 원: 확장 때 setStoreSize가 z를 함께 옮긴다 */
+  envRefs.entrancePillars = [
+    { x: ENTRANCE.x - 1.25, z: 5.15, r: 0.16 },
+    { x: ENTRANCE.x + 1.25, z: 5.15, r: 0.16 },
+  ];
+  envRefs.entrancePillars.forEach(function (o) {
+    tableObstacles.push(o);
+  });
 
   /* 나무/덤불/가로등 */
   var treePos = [
@@ -3357,6 +3435,7 @@ function buildEnvironment() {
   ].forEach(function (p) {
     cyl(worldGroup, 0.34, 0.26, 0.5, p[0], 0.25, p[1], 0xc96f3f);
     sph(worldGroup, 0.42, p[0], 0.78, p[1], 0x58b368, 1, 0.85, 1);
+    tableObstacles.push({ x: p[0], z: p[1], r: 0.36 }); /* 화분 충돌 */
   });
   /* 장식 테마 세트 (구매·적용 시에만 보임, 매장은 그대로) */
   buildStoreDecoration();
@@ -3430,6 +3509,10 @@ function setStoreSize(exp) {
   /* 입구만 남쪽 가장자리를 따라 내려간다.
      패드 묶음은 원래 남서쪽 모서리 자리에 고정이라 확장해도 서로 멀어지지 않는다. */
   envRefs.entranceGroup.position.z = south - 5.3;
+  if (envRefs.entrancePillars)
+    envRefs.entrancePillars.forEach(function (o) {
+      o.z = south - 0.15; /* 기둥 로컬 z 5.15 + 그룹 오프셋 */
+    });
   /* 배달 출입구는 확장으로 생기는 남서쪽 빈 공간의 서쪽 벽에 고정.
      확장 전에는 그 자리에 벽이 없어 숨기고, 1차 확장 애니메이션 막바지
      (벽이 문 자리까지 늘어난 뒤)에 제자리에서 커지며 나타난다.
@@ -4057,6 +4140,7 @@ var player = {
   serveT: 0,
   collectT: 0,
   tapTarget: null,
+  tapStuckT: 0, /* 탭 이동이 장애물에 막힌 시간 */
   companionCup: null,
 };
 function playerPos() {
@@ -4227,10 +4311,10 @@ function completeOrder(cust) {
 
 
 /* ============================================================ 배달 주문
-   매장 확장 1차 이상인 지점에 가끔 배달원이 스쿠터를 타고 서쪽 벽 남쪽
+   매장 확장 1차 이상인 지점에 자주 배달원이 스쿠터를 타고 서쪽 벽 남쪽
    배달 출입구로 들어와 패드 왼쪽(남쪽 패드 아래) 빈 공간에 멈춘다.
    사장님만 음식을 건넬 수 있고
-   (알바생은 관여하지 않음), 제한 시간 안에 다 건네면 단가 1.5배 보상이
+   (알바생은 관여하지 않음), 제한 시간 안에 다 건네면 단가 1.1배 보상이
    돈 더미로 떨어진다. 시간 안에 못 채우면 그냥 떠나고 페널티는 없다.
    숫자(간격·제한 시간·보상 배율)는 balance.js의 BALANCE.delivery에서 관리.
    디자인은 음식 모형 나열 페이지에서 승인받은 최종본과 동일:
@@ -6853,6 +6937,7 @@ function currentPinchDist() {
 }
 function anyPopupOpen() {
   var ids = [
+    "introOverlay",
     "startOverlay",
     "resetOverlay",
     "rankOverlay",
@@ -6863,6 +6948,7 @@ function anyPopupOpen() {
     "settingsOverlay",
     "tutorialOverlay",
     "emailLinkOverlay",
+    "googleLinkOverlay",
   ];
   for (var i = 0; i < ids.length; i++) {
     var el = document.getElementById(ids[i]);
@@ -6983,10 +7069,13 @@ function endJoy(e) {
     if (Math.abs(dir.y) > 0.001) {
       var t = -v.y / dir.y;
       var hit = v.add(dir.multiplyScalar(t));
+      /* 벽·카운터·테이블 안쪽을 탭하면 닿을 수 있는 가장자리로 당긴다 */
       player.tapTarget = {
-        x: clamp(hit.x, -BOUNDS.x, BOUNDS.x),
+        x: clamp(hit.x, BOUNDS.xMin, BOUNDS.x),
         z: clamp(hit.z, BOUNDS.zMin, BOUNDS.zMax),
       };
+      resolveCollisions(player.tapTarget, 0.36);
+      player.tapStuckT = 0;
       markMoved();
     }
   }
@@ -7082,9 +7171,42 @@ function updatePlayer(dt) {
   var blend = Math.min(1, dt * 10);
   player.vx += (tx - player.vx) * blend;
   player.vz += (tz - player.vz) * blend;
-  p.x += player.vx * dt;
-  p.z += player.vz * dt;
-  resolveCollisions(p, 0.36);
+  /* 조이스틱·WASD·탭 모두 잘게 나눠 움직이며 충돌을 본다.
+     벽에 닿으면 그 방향 속도만 지워 벽을 따라 미끄러지고,
+     제자리에서 걷는 애니메이션도 남지 않는다. */
+  var prevX = p.x,
+    prevZ = p.z;
+  var moveX = player.vx * dt,
+    moveZ = player.vz * dt;
+  var moveLen = Math.sqrt(moveX * moveX + moveZ * moveZ);
+  var subSteps = Math.max(1, Math.ceil(moveLen / 0.12));
+  for (var s = 0; s < subSteps; s++) {
+    var beforeZ = p.z;
+    p.x += moveX / subSteps;
+    p.z += moveZ / subSteps;
+    resolveCollisions(p, 0.36, beforeZ);
+  }
+  if (p.x <= BOUNDS.xMin + 0.001 && player.vx < 0) player.vx = 0;
+  if (p.x >= BOUNDS.x - 0.001 && player.vx > 0) player.vx = 0;
+  if (p.z <= BOUNDS.zMin + 0.001 && player.vz < 0) player.vz = 0;
+  if (
+    p.z >= BOUNDS.zMax - 0.001 &&
+    player.vz > 0 &&
+    Math.abs(p.x - ENTRANCE.x) > 1.1
+  )
+    player.vz = 0;
+  /* 탭 이동이 장애물에 막혀 제자리면 목표를 놓아 계속 밀지 않는다 */
+  if (player.tapTarget && (tx !== 0 || tz !== 0)) {
+    var actualX = p.x - prevX,
+      actualZ = p.z - prevZ;
+    if (Math.sqrt(actualX * actualX + actualZ * actualZ) < dt * 0.5) {
+      player.tapStuckT = (player.tapStuckT || 0) + dt;
+      if (player.tapStuckT > 0.4) {
+        player.tapTarget = null;
+        player.tapStuckT = 0;
+      }
+    } else player.tapStuckT = 0;
+  }
   var spd = Math.sqrt(player.vx * player.vx + player.vz * player.vz);
   c.moving = spd > 0.35;
   c.speedNow = spd;
@@ -7186,7 +7308,7 @@ var profile = {
   musicOn: true, /* 배경음악 켜짐/꺼짐 (효과음과 별개로 저장) */
   sfxOn: true, /* 효과음 켜짐/꺼짐 (배경음악과 별개로 저장) */
   vibrateOn: true, /* 진동 켜짐/꺼짐 (설정 팝업, 지원 기기에서만 동작) */
-  shadowOn: true, /* 그림자 켜짐/꺼짐 (설정 팝업, 끄면 그림자 렌더링을 꺼 성능 향상) */
+  shadowOn: false, /* 그림자 켜짐/꺼짐 (설정 팝업, 발열·성능 때문에 기본 꺼짐. 저장값이 있으면 그 값을 따름) */
   tutorialSeen: false, /* 게임 설명을 본 적 있는지 (처음 시작할 때 한 번만 표시) */
   nicknameChangedAt: 0, /* 마지막 닉네임 변경 시각(ms). 변경은 주 1회만 가능 */
 };
@@ -7977,16 +8099,24 @@ function collectSaveData() {
     currentShop: G.themeId,
     shops: SHOPS,
     unlockedShops: UNLOCKED_SHOPS, /* 한 번 연 지점은 다시 잠기지 않음 */
+    /* 누적 기록도 함께 저장해 다른 기기에서 이어받을 때 쓴다.
+       옛 저장분에는 없어도 loadSave가 무시하므로 호환된다. */
+    profileStats: {
+      totalSales: profile.totalSales,
+      totalServed: profile.totalServed,
+      bestLevel: profile.bestLevel,
+    },
   };
 }
 function saveGame() {
   if (saveResetting || !G.started) return;
   saveProfile();
+  DataStore.setRankingMeta({ shopsOpened: openedShopCount() });
   DataStore.saveSaveData(collectSaveData());
 }
 function clearSave() {
   saveResetting = true; /* 초기화 후 새로고침 때 옛 상태가 다시 저장되지 않게 */
-  DataStore.clearSaveData();
+  return DataStore.clearSaveData(); /* 서버 saves 삭제까지 기다릴 수 있게 */
 }
 function validSaveInt(v, min, max) {
   return typeof v === "number" && isFinite(v)
@@ -8404,7 +8534,7 @@ function syncToggle(id, on) {
    런타임에 shadowMap.enabled를 바꾸면 이미 컴파일된 재질이 옛 설정을 쓰므로
    장면 안 모든 재질에 needsUpdate를 줘서 다시 컴파일하게 한다. */
 function applyShadowSetting() {
-  var on = profile.shadowOn !== false;
+  var on = profile.shadowOn === true;
   renderer.shadowMap.enabled = on;
   sun.castShadow = on;
   scene.traverse(function (o) {
@@ -8458,8 +8588,11 @@ document.getElementById("resetCancel").addEventListener("click", function () {
   resetOverlay.classList.add("hidden");
 });
 document.getElementById("resetConfirm").addEventListener("click", function () {
-  clearSave();
-  window.location.reload();
+  /* 연동 상태면 서버 저장분 삭제가 끝난 뒤 새로고침해야
+     옛 기록이 다시 살아나지 않는다 */
+  clearSave().then(function () {
+    window.location.reload();
+  });
 });
 /* 설정 팝업 (오른쪽 아래 톱니 버튼). 소리 토글은 HUD 버튼과 같은
    profile.musicOn/sfxOn을 쓰고, 진동은 profile.vibrateOn,
@@ -8509,32 +8642,230 @@ function hideSettingsNickNotice() {
   el.classList.add("hidden");
 }
 /* 계정 표시: 게스트면 "게스트로 플레이 중" + 연동 버튼,
-   연동되면 이메일 표시 + 버튼 비활성화. 값은 데이터 계층이 준다. */
+   연동되면 이메일 표시 + 로그아웃 버튼. 값은 데이터 계층이 준다. */
+function accountProviderLabel(provider) {
+  if (provider === "google") return "구글 연동 완료";
+  if (provider === "email") return "이메일 연동 완료";
+  return "계정 연동 완료";
+}
 function syncAccountRow() {
   var account = DataStore.getAccountState();
   var statusEl = document.getElementById("setAccountStatus");
   var linkBtn = document.getElementById("setEmailLinkBtn");
+  var googleBtn = document.getElementById("setGoogleLinkBtn");
   var startNoticeEl = document.getElementById("startGuestNotice");
   var startLinkBtn = document.getElementById("startEmailLinkBtn");
+  var startGoogleBtn = document.getElementById("startGoogleLinkBtn");
   if (account.mode === "linked" && account.email) {
-    statusEl.textContent = account.email + "\n이메일 연동 완료";
-    linkBtn.textContent = "연동 완료";
-    linkBtn.disabled = true;
+    statusEl.textContent =
+      account.email + "\n" + accountProviderLabel(account.provider);
+    linkBtn.textContent = "로그아웃";
+    linkBtn.disabled = false;
+    if (googleBtn) googleBtn.classList.add("hidden");
     startNoticeEl.textContent = account.email + " 계정으로 연동됐어요.";
     startLinkBtn.textContent = "연동 완료";
     startLinkBtn.disabled = true;
+    if (startGoogleBtn) startGoogleBtn.classList.add("hidden");
   } else {
     statusEl.textContent =
       "게스트로 플레이 중\n기록은 이 기기에만 저장돼요";
     linkBtn.textContent = "이메일 연동하기";
     linkBtn.disabled = false;
+    if (googleBtn) googleBtn.classList.remove("hidden");
     startNoticeEl.textContent =
       "지금은 게스트 모드예요. 기록은 이 기기에만 저장돼요.";
     startLinkBtn.textContent = "이메일 연동하기";
     startLinkBtn.disabled = false;
+    if (startGoogleBtn) startGoogleBtn.classList.remove("hidden");
   }
+  /* 랭킹 팝업 게스트 안내도 같은 기준으로 켜고 끈다 */
+  if (typeof syncGuestRankNotice === "function") syncGuestRankNotice();
 }
 syncAccountRow();
+
+/* ── Supabase 로그인 병합 ──────────────────────────────────
+   로그인하면 서버 기록(profiles/saves/rankings)을 불러와
+   이 기기 기록과 합친다.
+   - 서버에 저장이 없으면 게스트 진행분을 그대로 올린다.
+   - 양쪽 다 있으면 savedAt이 더 최신인 쪽 진행분을 쓴다.
+   - 마스코트 옷·장식 구매 목록은 합치고(union), 자산 단계와
+     누적 기록은 큰 값을 남겨 어느 쪽 기록도 잃지 않는다.
+   병합이 끝나기 전에는 DataStore가 서버 업로드를 막아 두므로
+   로컬 기록이 서버를 먼저 덮어쓰는 일이 없다. */
+var mergeDoneForUser = null;
+var mergeInFlight = false;
+function unionIds(a, b) {
+  var out = [];
+  (a || []).concat(b || []).forEach(function (id) {
+    if (id && out.indexOf(id) < 0) out.push(id);
+  });
+  return out;
+}
+function parseLocalSave() {
+  var raw = DataStore.loadSaveRaw();
+  if (!raw) return null;
+  try {
+    var data = JSON.parse(raw);
+    return data && typeof data === "object" ? data : null;
+  } catch (e) {
+    return null;
+  }
+}
+async function mergeServerData() {
+  var res = await DataStore.fetchServerData();
+  if (!res.ok) {
+    /* 일시적 연결 문제일 수 있어 한 번만 다시 시도한다 */
+    await new Promise(function (r) { setTimeout(r, 2000); });
+    res = await DataStore.fetchServerData();
+    if (!res.ok) return; /* 오프라인: 로컬 기록으로 계속 플레이 */
+  }
+  var row = res.profileRow;
+  var rank = res.rankingRow;
+  var serverSave = res.saveData;
+  var localSave = parseLocalSave();
+  var serverAt = serverSave && serverSave.savedAt ? serverSave.savedAt : 0;
+  var localAt = localSave && localSave.savedAt ? localSave.savedAt : 0;
+  var useServer = !!serverSave && (!localSave || serverAt > localAt);
+
+  /* 누적 기록: 서버 저장분의 profileStats, 없으면 랭킹 행에서 */
+  var serverStats = (serverSave && serverSave.profileStats) || {};
+  var serverSales =
+    typeof serverStats.totalSales === "number"
+      ? serverStats.totalSales
+      : rank
+        ? rank.total_sales
+        : 0;
+  var serverBest =
+    typeof serverStats.bestLevel === "number"
+      ? serverStats.bestLevel
+      : rank
+        ? rank.best_level
+        : 1;
+  var serverServed =
+    typeof serverStats.totalServed === "number" ? serverStats.totalServed : 0;
+  profile.totalSales = Math.max(profile.totalSales, serverSales || 0);
+  profile.bestLevel = Math.max(profile.bestLevel, serverBest || 1);
+  profile.totalServed = Math.max(profile.totalServed, serverServed || 0);
+
+  if (row) {
+    profile.ownedCostumes = unionIds(
+      profile.ownedCostumes,
+      row.owned_costumes,
+    ).filter(function (id) { return costumeStyle(id); });
+    profile.ownedDecorations = unionIds(
+      profile.ownedDecorations,
+      row.owned_decorations,
+    ).filter(function (id) { return decorationTheme(id); });
+    if (typeof row.asset_tier === "number")
+      profile.assetTier = Math.max(profile.assetTier, row.asset_tier);
+    var serverNickname = row.nickname || "";
+    var serverGender = row.owner_gender === "male" ? "male" : "female";
+    if (useServer || !localSave) {
+      /* 서버 기록이 기준: 닉네임·성별·착용 상태는 서버 쪽을 따른다 */
+      if (serverNickname) profile.nickname = serverNickname;
+      profile.ownerGender = serverGender;
+      profile.equippedCostume =
+        row.equipped_costume &&
+        profile.ownedCostumes.indexOf(row.equipped_costume) >= 0
+          ? row.equipped_costume
+          : "";
+      profile.equippedDecoration =
+        row.equipped_decoration &&
+        profile.ownedDecorations.indexOf(row.equipped_decoration) >= 0
+          ? row.equipped_decoration
+          : "";
+      if (row.nickname_changed_at) {
+        var changedAt = Date.parse(row.nickname_changed_at);
+        if (isFinite(changedAt)) profile.nicknameChangedAt = changedAt;
+      }
+    } else if (!profile.nickname && serverNickname) {
+      profile.nickname = serverNickname;
+    }
+  }
+
+  if (useServer) {
+    /* 서버 진행분을 로컬에도 써서 기존 loadSave 검증 경로로 적용 */
+    DataStore.saveSaveData(serverSave);
+    var parsed = loadSave();
+    if (parsed) {
+      restoredFromSave = true;
+      SHOPS = parsed.shops;
+      UNLOCKED_SHOPS = parsed.unlockedShops || { burger: true };
+      var startShopId = isThemeUnlocked(themeById(parsed.currentShop))
+        ? parsed.currentShop
+        : "burger";
+      if (!SHOPS[startShopId])
+        SHOPS[startShopId] = freshShopState(themeById(startShopId));
+      applyShopState(themeById(startShopId), SHOPS[startShopId]);
+      if (!G.started) {
+        document.getElementById("startBtn").textContent = "이어서 하기";
+        document.getElementById("startSub").textContent =
+          G.theme.name + " Lv." + G.level + " · 저장된 가게에서 이어서 플레이해요!";
+        spawnCustomer(G.tables[0]);
+        if (G.tables[1]) G.tables[1].spawnDelay = 2.5;
+      }
+    }
+  }
+
+  /* 병합 결과를 로컬에 저장하고 화면에 반영한 뒤 서버로 올린다 */
+  if (profile.nickname) nickInput.value = profile.nickname;
+  syncGenderButtons();
+  refreshPlayerAppearance(profile.ownerGender);
+  buildStoreDecoration();
+  setMusicTheme(G.themeId);
+  saveProfile();
+  DataStore.setRankingMeta({ shopsOpened: openedShopCount() });
+  if (!useServer) DataStore.saveSaveData(collectSaveData());
+}
+function handleAccountChange(event, acct) {
+  syncAccountRow();
+  if (
+    acct.mode === "linked" &&
+    typeof emailLinkOverlay !== "undefined" &&
+    emailLinkOverlay &&
+    !emailLinkOverlay.classList.contains("hidden")
+  ) {
+    /* 매직 링크로 로그인돼 돌아오면 열려 있던 팝업을 정리한다 */
+    closeEmailLink();
+  }
+  if (
+    acct.mode === "linked" &&
+    typeof googleLinkOverlay !== "undefined" &&
+    googleLinkOverlay &&
+    !googleLinkOverlay.classList.contains("hidden")
+  ) {
+    closeGoogleLink();
+  }
+  if (acct.mode !== "linked") {
+    mergeDoneForUser = null;
+    return;
+  }
+  if (mergeInFlight || mergeDoneForUser === acct.userId) return;
+  mergeInFlight = true;
+  mergeServerData()
+    .catch(function () {})
+    .then(function () {
+      mergeInFlight = false;
+      mergeDoneForUser = acct.userId;
+      DataStore.enableServerSync();
+      DataStore.flushServerSync();
+      syncAccountRow();
+      if (event === "SIGNED_IN")
+        toast(
+          accountProviderLabel(acct.provider) + "!",
+          "기록이 계정에 저장돼요. 다른 기기에서도 이어서 플레이할 수 있어요",
+        );
+    });
+}
+/* 세션 확인이 끝나면 resolve되는 약속. 접속 인트로가 로딩 완료를
+   기다릴 때 쓴다. 연결이 안 되면 게스트 상태로 resolve된다. */
+var accountInitPromise = DataStore.init(handleAccountChange, function (kind) {
+  if (kind === "nickname-duplicate")
+    toast(
+      "닉네임이 겹쳐요",
+      "다른 사장님이 쓰는 이름이라 랭킹에 올리지 못했어요. 설정에서 바꿔주세요",
+    );
+});
 /* 방침·약관 전문 보기: 같은 설정 팝업 안에서 목록 ↔ 문서만 바꾼다.
    팝업 자체는 계속 열려 있으므로 줌/조이스틱 무시(anyPopupOpen)도 그대로다.
    실제 방침 페이지 URL이 생기면 버튼 동작을 그 주소 열기로 교체하면 된다. */
@@ -8657,8 +8988,8 @@ document
    토스트는 팝업 뒤에 가려지므로 버튼 글자로 완료를 알린다. */
 var setNickSaveBtn = document.getElementById("setNickSave");
 var setNickSaveTimer = null;
-function saveSettingsNickname() {
-  var result = tryApplyNickname(setNickInput.value);
+async function saveSettingsNickname() {
+  var result = await tryApplyNickname(setNickInput.value);
   if (result.ok) {
     hideSettingsNickNotice();
     setNickInput.value = profile.nickname;
@@ -8685,28 +9016,46 @@ document.getElementById("setResetBtn").addEventListener("click", function () {
   closeSettings();
   resetOverlay.classList.remove("hidden");
 });
-/* 이메일 연동 팝업: 설정 위에 겹쳐 뜨고, 닫으면 설정으로 돌아간다.
-   실제 인증 메일 발송은 아직 연결하지 않았다. 발송은 데이터 계층
-   (DataStore.requestEmailLink)이 맡으므로 서버 연결 시 그 안쪽만 교체한다.
-   입력받은 이메일은 지금 저장하지 않는다. */
+/* 이메일 연동 팝업: 설정 위에 겹쳐 뜬다.
+   이메일 주소로 매직 링크 인증 메일을 보내고, 메일 속 링크를
+   눌러 게임으로 돌아오면 연동이 완료된다. 입력받은 이메일은
+   팝업 상태로만 들고 있고 게임 저장 데이터에는 넣지 않는다. */
 var emailLinkOverlay = document.getElementById("emailLinkOverlay");
 var emailLinkInput = document.getElementById("emailLinkInput");
 var emailLinkAgree = document.getElementById("emailLinkAgree");
 var emailLinkSendBtn = document.getElementById("emailLinkSend");
 var emailLinkNotice = document.getElementById("emailLinkNotice");
+var emailLinkSending = false;
 function validEmail(value) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 }
+function showEmailLinkNotice(message, kind) {
+  emailLinkNotice.textContent = message;
+  emailLinkNotice.classList.remove("hidden", "is-success", "is-error");
+  if (kind === "success") emailLinkNotice.classList.add("is-success");
+  if (kind === "error") emailLinkNotice.classList.add("is-error");
+}
+function hideEmailLinkNotice() {
+  emailLinkNotice.textContent = "";
+  emailLinkNotice.classList.add("hidden");
+  emailLinkNotice.classList.remove("is-success", "is-error");
+}
 /* 이메일 형식이 맞고 방침·약관에 동의해야 버튼이 활성화된다 */
 function syncEmailLinkSend() {
-  emailLinkSendBtn.disabled = !(
-    validEmail(emailLinkInput.value) && emailLinkAgree.checked
-  );
+  emailLinkSendBtn.disabled =
+    emailLinkSending ||
+    !(validEmail(emailLinkInput.value) && emailLinkAgree.checked);
+  emailLinkSendBtn.textContent = emailLinkSending
+    ? "인증 메일 보내는 중..."
+    : "인증 메일 보내기";
 }
 function openEmailLink() {
   ensureAudio();
-  emailLinkNotice.classList.add("hidden");
-  emailLinkNotice.textContent = "";
+  if (DataStore.getAccountState().mode === "linked") {
+    syncAccountRow();
+    return;
+  }
+  hideEmailLinkNotice();
   syncEmailLinkSend();
   emailLinkOverlay.classList.remove("hidden");
   playSound("pop");
@@ -8718,7 +9067,16 @@ function closeEmailLink() {
 }
 document
   .getElementById("setEmailLinkBtn")
-  .addEventListener("click", openEmailLink);
+  .addEventListener("click", function () {
+    if (DataStore.getAccountState().mode === "linked") {
+      DataStore.signOut().then(function () {
+        syncAccountRow();
+        toast("로그아웃했어요", "기록은 계정에 남아 있어요. 다시 연동하면 이어져요");
+      });
+    } else {
+      openEmailLink();
+    }
+  });
 document
   .getElementById("startEmailLinkBtn")
   .addEventListener("click", openEmailLink);
@@ -8755,35 +9113,223 @@ document
     e.preventDefault();
     openPolicyFromEmailLink("terms");
   });
+function emailLinkSendErrorMessage(res) {
+  if (res && res.reason === "offline")
+    return (
+      "연결이 안 돼요. 인터넷 연결을 확인하고 다시 시도해 주세요. " +
+      "지금은 게스트로 플레이하시면 기록이 이 기기에 저장돼요."
+    );
+  if (res && res.reason === "rate-limit")
+    return (
+      "인증 메일을 너무 자주 요청했어요. 이미 받은 메일이 있으면 " +
+      "메일 속 링크를 눌러 주시고, 없으면 잠시 기다렸다가 다시 보내주세요."
+    );
+  return "메일 발송에 실패했어요. 이메일 주소를 확인하거나 잠시 뒤 다시 시도해 주세요.";
+}
 emailLinkSendBtn.addEventListener("click", function () {
-  if (emailLinkSendBtn.disabled) return;
-  emailLinkSendBtn.disabled = true;
-  DataStore.requestEmailLink(emailLinkInput.value.trim()).then(function (res) {
-    if (res && res.ok) {
-      emailLinkNotice.textContent =
-        "인증 메일을 보냈어요. 메일 속 링크를 눌러 연동을 마쳐주세요.";
-    } else {
-      /* 아직 서버 연결 전: 준비 중 안내만 표시한다 */
-      emailLinkNotice.textContent =
-        "아직 준비 중이에요. 지금은 게스트로 플레이하시면 되고, " +
-        "기록은 이 기기에 저장돼요. 연동이 열리면 여기서 바로 이어갈 수 있어요.";
-    }
-    emailLinkNotice.classList.remove("hidden");
-    playSound("pop");
-    syncEmailLinkSend();
-  });
+  if (emailLinkSending || emailLinkSendBtn.disabled) return;
+  var email = emailLinkInput.value.trim();
+  if (!validEmail(email)) {
+    showEmailLinkNotice("이메일 주소를 다시 확인해 주세요.", "error");
+    return;
+  }
+  if (!emailLinkAgree.checked) {
+    showEmailLinkNotice(
+      "개인정보처리방침과 이용약관에 동의해 주세요.",
+      "error",
+    );
+    return;
+  }
+  emailLinkSending = true;
+  showEmailLinkNotice("인증 메일을 보내고 있어요...", "");
+  syncEmailLinkSend();
+  DataStore.requestEmailLink(email)
+    .then(function (res) {
+      emailLinkSending = false;
+      if (res && res.ok) {
+        showEmailLinkNotice(
+          email +
+            "로 인증 메일을 보냈어요. 메일 속 링크를 눌러 연동을 마쳐주세요. " +
+            "메일이 안 보이면 스팸함도 확인해 주세요.",
+          "success",
+        );
+        playSound("pop");
+      } else {
+        showEmailLinkNotice(emailLinkSendErrorMessage(res), "error");
+        playSound("deny");
+      }
+      syncEmailLinkSend();
+    })
+    .catch(function () {
+      emailLinkSending = false;
+      showEmailLinkNotice(
+        emailLinkSendErrorMessage({ reason: "offline" }),
+        "error",
+      );
+      playSound("deny");
+      syncEmailLinkSend();
+    });
 });
+/* 구글 연동 팝업: 이메일 연동 버튼 옆 동그란 G 버튼으로 연다.
+   방침·약관 동의 후 구글 로그인 화면으로 이동하고, 끝나면 게임
+   주소로 돌아와 기존 로그인 병합 흐름을 탄다. 이메일 연동
+   사용자의 세션은 그대로 유지된다. */
+var googleLinkOverlay = document.getElementById("googleLinkOverlay");
+var googleLinkAgree = document.getElementById("googleLinkAgree");
+var googleLinkStartBtn = document.getElementById("googleLinkStart");
+var googleLinkNotice = document.getElementById("googleLinkNotice");
+var googleLinkStarting = false;
+function showGoogleLinkNotice(message, kind) {
+  googleLinkNotice.textContent = message;
+  googleLinkNotice.classList.remove("hidden", "is-success", "is-error");
+  if (kind === "success") googleLinkNotice.classList.add("is-success");
+  if (kind === "error") googleLinkNotice.classList.add("is-error");
+}
+function hideGoogleLinkNotice() {
+  googleLinkNotice.textContent = "";
+  googleLinkNotice.classList.add("hidden");
+  googleLinkNotice.classList.remove("is-success", "is-error");
+}
+function syncGoogleLinkStart() {
+  googleLinkStartBtn.disabled =
+    googleLinkStarting || !googleLinkAgree.checked;
+  googleLinkStartBtn.lastChild.textContent = googleLinkStarting
+    ? " 구글 로그인으로 이동 중..."
+    : " 구글로 연동하기";
+}
+function openGoogleLink() {
+  ensureAudio();
+  if (DataStore.getAccountState().mode === "linked") {
+    syncAccountRow();
+    return;
+  }
+  hideGoogleLinkNotice();
+  googleLinkOverlay.classList.remove("hidden");
+  syncGoogleLinkStart();
+  playSound("pop");
+}
+function closeGoogleLink() {
+  googleLinkOverlay.classList.add("hidden");
+  if (document.activeElement && document.activeElement.blur)
+    document.activeElement.blur();
+}
+document
+  .getElementById("setGoogleLinkBtn")
+  .addEventListener("click", openGoogleLink);
+document
+  .getElementById("startGoogleLinkBtn")
+  .addEventListener("click", openGoogleLink);
+document
+  .getElementById("googleLinkClose")
+  .addEventListener("click", closeGoogleLink);
+document
+  .getElementById("googleLinkCancel")
+  .addEventListener("click", closeGoogleLink);
+googleLinkOverlay.addEventListener("click", function (e) {
+  if (e.target === googleLinkOverlay) closeGoogleLink();
+});
+googleLinkAgree.addEventListener("change", syncGoogleLinkStart);
+/* 동의 문구의 방침·약관 보기: 팝업을 닫고 설정 안 문서로 이동 */
+function openPolicyFromGoogleLink(kind) {
+  closeGoogleLink();
+  if (settingsOverlay.classList.contains("hidden")) openSettings();
+  showSettingsDoc(kind);
+}
+document
+  .getElementById("googleLinkPrivacyBtn")
+  .addEventListener("click", function (e) {
+    e.preventDefault(); /* label 안 버튼이라 체크 토글 방지 */
+    openPolicyFromGoogleLink("privacy");
+  });
+document
+  .getElementById("googleLinkTermsBtn")
+  .addEventListener("click", function (e) {
+    e.preventDefault();
+    openPolicyFromGoogleLink("terms");
+  });
+function googleLinkErrorMessage(res) {
+  if (res && res.reason === "offline")
+    return (
+      "연결이 안 돼요. 인터넷 연결을 확인하고 다시 시도해 주세요. " +
+      "지금은 게스트로 플레이하시면 기록이 이 기기에 저장돼요."
+    );
+  if (res && res.reason === "provider-disabled")
+    return "구글 연동이 아직 준비 중이에요. 이메일 연동으로 먼저 이어주세요.";
+  if (res && res.reason === "cancelled")
+    return "구글 연동을 취소했어요. 다시 시도하거나 이메일 연동을 이용해 주세요.";
+  return "구글 연동을 시작하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+}
+googleLinkStartBtn.addEventListener("click", function () {
+  if (googleLinkStarting) return;
+  if (!googleLinkAgree.checked) {
+    showGoogleLinkNotice(
+      "개인정보처리방침과 이용약관에 동의해 주세요.",
+      "error",
+    );
+    return;
+  }
+  googleLinkStarting = true;
+  showGoogleLinkNotice("구글 로그인 화면으로 이동해요...", "");
+  syncGoogleLinkStart();
+  DataStore.signInWithGoogle()
+    .then(function (res) {
+      if (res && res.ok) {
+        /* 라이브러리가 구글 로그인 화면으로 이동시킨다.
+           이동이 막힌 환경이면 받은 주소로 직접 이동한다. */
+        if (res.url) window.location.href = res.url;
+        return;
+      }
+      googleLinkStarting = false;
+      showGoogleLinkNotice(googleLinkErrorMessage(res), "error");
+      playSound("deny");
+      syncGoogleLinkStart();
+    })
+    .catch(function () {
+      googleLinkStarting = false;
+      showGoogleLinkNotice(
+        googleLinkErrorMessage({ reason: "offline" }),
+        "error",
+      );
+      playSound("deny");
+      syncGoogleLinkStart();
+    });
+});
+/* 구글 로그인에서 취소·실패로 돌아오면 주소에 error가 붙는다.
+   토큰 정리는 DataStore가 하고, 여기서는 이유만 안내한다. */
+(function checkOAuthReturnError() {
+  try {
+    var params = new URLSearchParams(window.location.search);
+    var hashParams = new URLSearchParams(
+      String(window.location.hash || "").replace(/^#/, ""),
+    );
+    var err = params.get("error") || hashParams.get("error");
+    if (!err) return;
+    var cancelled = err === "access_denied";
+    setTimeout(function () {
+      toast(
+        cancelled ? "구글 연동을 취소했어요" : "구글 연동에 실패했어요",
+        cancelled
+          ? "게스트 기록은 그대로예요. 필요하면 다시 연동해 주세요"
+          : "잠시 뒤 다시 시도하거나 이메일 연동을 이용해 주세요",
+      );
+    }, 700);
+  } catch (e) {}
+})();
 /* 백그라운드로 가거나 페이지를 떠날 때 저장만 한다. 자리 비운 시간만큼의
    수익은 지급하지 않으며, 다른 지점 자동 수익은 플레이 중에만 쌓인다. */
 document.addEventListener("visibilitychange", function () {
   if (document.visibilityState === "hidden") {
     saveGame();
+    DataStore.flushServerSync(); /* 연동 상태면 서버에도 바로 저장 시도 */
     stopMusic(); /* 백그라운드에서는 배경음악도 멈춘다 */
   } else if (G.started) {
     startMusic(); /* 돌아오면 켜짐 상태일 때만 다시 재생 */
   }
 });
-window.addEventListener("pagehide", saveGame);
+window.addEventListener("pagehide", function () {
+  saveGame();
+  DataStore.flushServerSync();
+});
 window.addEventListener("beforeunload", saveGame);
 /* 닉네임 / 랭킹 팝업 */
 var nickInput = document.getElementById("nickInput");
@@ -8876,12 +9422,199 @@ function makeGenderPreview(canvas, gender) {
 }
 var genderPreviewFemale = makeGenderPreview(document.getElementById("genderFemaleCanvas"), "female");
 var genderPreviewMale = makeGenderPreview(document.getElementById("genderMaleCanvas"), "male");
+
+/* ============================================================ 접속 인트로
+   하얀 배경, 화면 중앙에 작게 여자 사장님이 제자리 걷고 머리 위에
+   게임 버거(tier 4, 옆에 음료컵+빨대)가 하나씩 쌓인다.
+   발 아래 10px에 "가게 들어가는 중..." 타이핑.
+   최소 2초 보여준 뒤 로딩(초기화/세션 확인)이 끝나면 시작 화면으로
+   페이드 전환한다. 로딩이 길어지면 버거만 사라졌다 다시 쌓이는
+   반복이 이어지고 걷기·타이핑은 끊기지 않는다. 탭하면 건너뛴다.
+   타이밍·타이핑 계산은 js/design/intro.js 순수 로직을 쓴다. */
+var introOverlay = document.getElementById("introOverlay");
+var intro = {
+  active: !!introOverlay,
+  fading: false,
+  elapsed: 0,
+  loadingDone: false,
+  skipped: false,
+  renderer: null,
+  scene: null,
+  camera: null,
+  char: null,
+  stackGroup: null,
+  burgers: [],
+  textEl: document.getElementById("introText"),
+  textValueEl: document.getElementById("introTextValue"),
+  lastText: "",
+  sizedW: 0,
+  sizedH: 0,
+};
+if (intro.active) {
+  /* 초기화는 이 모듈 실행으로 끝났고, 남은 로딩은 세션 확인이다.
+     연결이 안 돼도 게스트 상태로 resolve되어 플레이를 막지 않는다. */
+  if (accountInitPromise && accountInitPromise.then) {
+    accountInitPromise.then(
+      function () { intro.loadingDone = true; },
+      function () { intro.loadingDone = true; },
+    );
+  } else {
+    intro.loadingDone = true;
+  }
+  try {
+    intro.renderer = new THREE.WebGLRenderer({
+      canvas: document.getElementById("introCanvas"),
+      antialias: true,
+    });
+    intro.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    intro.renderer.shadowMap.enabled = true;
+    intro.renderer.shadowMap.type = THREE.PCFShadowMap;
+    if ("outputColorSpace" in intro.renderer && THREE.SRGBColorSpace)
+      intro.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    intro.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    intro.renderer.toneMappingExposure = 1.25;
+    intro.scene = new THREE.Scene();
+    intro.scene.background = new THREE.Color(0xffffff);
+    intro.camera = new THREE.PerspectiveCamera(36, 1, 0.1, 60);
+    intro.scene.add(new THREE.HemisphereLight(0xfff6e0, 0x8ab8d9, 1.5));
+    var introSun = new THREE.DirectionalLight(0xfff1d6, 2.3);
+    introSun.position.set(3, 7, 5);
+    introSun.castShadow = true;
+    introSun.shadow.mapSize.set(1024, 1024);
+    introSun.shadow.camera.left = -3;
+    introSun.shadow.camera.right = 3;
+    introSun.shadow.camera.top = 6;
+    introSun.shadow.camera.bottom = -2;
+    intro.scene.add(introSun);
+    var introFill = new THREE.DirectionalLight(0xdceeff, 0.9);
+    introFill.position.set(-4, 3, -3);
+    intro.scene.add(introFill);
+    /* 하얀 배경 위에 발밑 그림자만 살짝 */
+    var introGround = new THREE.Mesh(
+      new THREE.PlaneGeometry(8, 8),
+      new THREE.ShadowMaterial({ opacity: 0.14 }),
+    );
+    introGround.rotation.x = -Math.PI / 2;
+    introGround.receiveShadow = true;
+    intro.scene.add(introGround);
+    /* 여자 사장님 기본 모습 (마스코트 옷 없이) 제자리 걷기 */
+    intro.char = makeCharacter(ownerLook("female", true));
+    intro.char.moving = true;
+    intro.char.speedNow = 0.9;
+    intro.char.facing = 0.16;
+    intro.char.phase = 0;
+    intro.scene.add(intro.char.group);
+    /* 머리 위 버거 탑: 게임 스택과 같은 기준점(1.98)·간격(0.215).
+       tier 4 버거라 옆에 음료컵+빨대가 붙어 줄지어 쌓인다.
+       음료가 한쪽에 모이도록 회전은 작게 번갈아 준다. */
+    intro.stackGroup = new THREE.Group();
+    intro.stackGroup.position.set(0, 1.98, 0);
+    intro.char.group.add(intro.stackGroup);
+    for (var introI = 0; introI < INTRO_BURGER_COUNT; introI++) {
+      var introHolder = new THREE.Group();
+      introHolder.add(makeFood(THEMES[0], 4));
+      introHolder.position.y = introI * 0.215;
+      introHolder.rotation.y = introI % 2 ? -0.07 : 0.07;
+      introHolder.visible = false;
+      intro.stackGroup.add(introHolder);
+      intro.burgers.push({
+        holder: introHolder,
+        baseY: introI * 0.215,
+        baseRotY: introHolder.rotation.y,
+      });
+    }
+  } catch (e) {
+    /* WebGL을 못 써도 하얀 배경+타이핑만으로 인트로는 동작한다 */
+    intro.renderer = null;
+  }
+  introOverlay.addEventListener("pointerdown", function () {
+    intro.skipped = true;
+  });
+  document.addEventListener("keydown", function (e) {
+    if (!intro.active || intro.fading) return;
+    if (e.key === "Enter" || e.key === " " || e.key === "Escape")
+      intro.skipped = true;
+  });
+}
+function finishIntro() {
+  if (!intro.active || intro.fading) return;
+  intro.fading = true;
+  introOverlay.classList.add("intro-hide");
+  setTimeout(function () {
+    intro.active = false;
+    intro.fading = false;
+    if (introOverlay.parentNode) introOverlay.parentNode.removeChild(introOverlay);
+    if (intro.renderer) {
+      /* 재질은 게임과 공유하는 캐시라 건드리지 않고,
+         인트로 전용 WebGL 컨텍스트만 정리한다. */
+      intro.renderer.dispose();
+      if (intro.renderer.forceContextLoss) intro.renderer.forceContextLoss();
+      intro.renderer = null;
+    }
+  }, 420);
+}
+/* 메인 루프(frame)에서 매 프레임 부른다. */
+function updateIntro(dt) {
+  if (!intro.active) return;
+  intro.elapsed += dt;
+  /* 타이핑 문구 (걷기와 함께 사이클과 무관하게 계속 반복) */
+  var text = introTypingText(intro.elapsed);
+  if (text !== intro.lastText && intro.textValueEl) {
+    intro.lastText = text;
+    intro.textValueEl.textContent = text;
+  }
+  if (intro.renderer && intro.scene && intro.camera) {
+    var w = window.innerWidth,
+      h = window.innerHeight;
+    if (w !== intro.sizedW || h !== intro.sizedH) {
+      intro.sizedW = w;
+      intro.sizedH = h;
+      intro.renderer.setSize(w, h, false);
+      intro.camera.aspect = w / h;
+      /* 캐릭터+버거 탑이 화면 높이의 약 42%로 중앙에 작게 보이게.
+         좁은 화면일수록 카메라를 조금 더 물린다. */
+      var dist = intro.camera.aspect < 0.7 ? 16.5 : intro.camera.aspect < 1.2 ? 15.6 : 14.8;
+      intro.camera.position.set(1.1, 2.7, dist);
+      intro.camera.lookAt(0, 2.05, 0);
+      intro.camera.updateProjectionMatrix();
+      /* 글씨를 캐릭터 발 바로 아래 10px에 붙인다 */
+      if (intro.textEl) {
+        var feet = new THREE.Vector3(0, 0, 0).project(intro.camera);
+        var feetY = ((1 - feet.y) / 2) * h;
+        intro.textEl.style.top = Math.round(feetY + 10) + "px";
+      }
+    }
+    /* 제자리 걷기: 위상은 계속 이어져 버거 반복과 무관하게 걷는다 */
+    animateChar(intro.char, dt);
+    intro.stackGroup.rotation.z = Math.sin(intro.char.phase) * 0.04;
+    for (var i = 0; i < intro.burgers.length; i++) {
+      var b = intro.burgers[i];
+      var st = introBurgerState(intro.elapsed, i);
+      b.holder.visible = st.visible;
+      if (!st.visible) continue;
+      var p = st.progress;
+      var fall = p * p * (2 - p); /* 떨어지며 빨라지는 느낌 */
+      b.holder.position.set(
+        (1 - p) * 0.85,
+        b.baseY + (1 - fall) * 1.25,
+        0,
+      );
+      b.holder.rotation.y = b.baseRotY + (1 - p) * 0.5;
+      b.holder.rotation.z = (1 - p) * 0.3;
+      b.holder.scale.set(st.scaleXZ, st.scaleY, st.scaleXZ);
+    }
+    intro.renderer.render(intro.scene, intro.camera);
+  }
+  if (introShouldFinish(intro.elapsed, intro.loadingDone, intro.skipped))
+    finishIntro();
+}
 var rankOverlay = document.getElementById("rankOverlay");
 if (profile.nickname) nickInput.value = profile.nickname;
-/* 닉네임 규칙: 처음 설정은 제한 없음, 변경은 주 1회만,
-   전체 랭킹에 이미 있는 이름은 중복으로 막는다.
-   중복 검사 자체는 데이터 계층(DataStore.checkNicknameAvailable)이
-   맡아서 서버 연결 시 그 안쪽만 서버 검사로 교체하면 된다. */
+/* 닉네임 규칙: 공백·자음/모음만 있는 이름·욕설/비속어는 막고,
+   처음 설정은 제한 없음, 변경은 주 1회만,
+   다른 사장님이 쓰는 이름은 중복으로 막는다.
+   중복 검사는 데이터 계층(DataStore.checkNicknameAvailable)이
+   Supabase RPC로 처리하므로 tryApplyNickname은 비동기다. */
 var NICKNAME_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
 function nicknameNextChangeAt() {
   return profile.nicknameChangedAt > 0
@@ -8893,31 +9626,49 @@ function nicknameCooldownDaysLeft() {
   if (nextAt <= Date.now()) return 0;
   return Math.ceil((nextAt - Date.now()) / (24 * 60 * 60 * 1000));
 }
-function tryApplyNickname(raw) {
-  var name = (raw || "")
-    .replace(/[<>&"']/g, "")
-    .trim()
-    .slice(0, 12);
+async function tryApplyNickname(raw) {
+  var rawName = String(raw || "").replace(/[<>&"']/g, "");
+  var name = rawName.trim().slice(0, 12);
   if (!name)
     return { ok: false, reason: "empty", message: "닉네임을 입력해 주세요." };
-  var duplicate = DataStore.checkNicknameAvailable(name, profile.nickname);
+  /* 주 1회 제한 같은 로컬 규칙을 먼저 보고, 통과하면 서버(RPC)로
+     중복을 검사한다. 연결이 안 되면 검사를 건너뛰고 통과시킨다. */
   var result = DataStore.validateNicknameChange({
-    name: name,
+    name: rawName,
     currentNickname: profile.nickname,
     changedAt: profile.nicknameChangedAt,
     now: Date.now(),
-    taken: !duplicate.available && duplicate.reason === "duplicate",
+    taken: false,
   });
   if (!result.ok) {
-    result.message =
-      result.reason === "duplicate"
-        ? "이미 사용 중인 닉네임이에요. 다른 이름을 입력해 주세요."
-        : result.reason === "cooldown"
-          ? "닉네임은 주 1회만 바꿀 수 있어요. " +
-            result.daysLeft +
-            "일 뒤에 다시 바꿀 수 있어요."
-          : "닉네임을 입력해 주세요.";
+    if (result.reason === "spaces")
+      result.message =
+        "닉네임에는 띄어쓰기를 넣을 수 없어요. 공백 없이 입력해 주세요.";
+    else if (result.reason === "jamo-only")
+      result.message =
+        "자음이나 모음만으로는 닉네임을 만들 수 없어요. 완성된 글자로 입력해 주세요.";
+    else if (result.reason === "profanity")
+      result.message =
+        "욕설이나 비속어가 들어간 닉네임은 사용할 수 없어요.";
+    else if (result.reason === "cooldown")
+      result.message =
+        "닉네임은 주 1회만 바꿀 수 있어요. " +
+        result.daysLeft +
+        "일 뒤에 다시 바꿀 수 있어요.";
+    else result.message = "닉네임을 입력해 주세요.";
     return result;
+  }
+  if (!result.isSame) {
+    var duplicate = await DataStore.checkNicknameAvailable(
+      name,
+      profile.nickname,
+    );
+    if (!duplicate.available && duplicate.reason === "duplicate")
+      return {
+        ok: false,
+        reason: "duplicate",
+        message: "이미 사용 중인 닉네임이에요. 다른 이름을 입력해 주세요.",
+      };
   }
   var isChange = !!profile.nickname && !result.isSame;
   profile.nickname = name;
@@ -8925,9 +9676,6 @@ function tryApplyNickname(raw) {
   nickInput.value = name;
   saveProfile();
   return result;
-}
-function applyNickname(raw) {
-  return tryApplyNickname(raw).ok;
 }
 function showStartNickNotice(message) {
   var el = document.getElementById("nickNotice");
@@ -8940,6 +9688,92 @@ function hideStartNickNotice() {
   el.textContent = "";
   el.classList.add("hidden");
 }
+
+/* 닉네임 추천 버튼: 따뜻한 말투와 요즘 말투, 음식명을 섞은
+   공백 없는 후보를 중복 검사까지 거쳐 입력창에 채운다.
+   채워진 이름은 그대로 쓰거나 사용자가 고쳐 쓸 수 있다. */
+async function fillRecommendedNickname(input, button, options) {
+  options = options || {};
+  if (!input || (button && button.disabled)) return false;
+  var initialValue = input.value;
+  if (button) {
+    button.disabled = true;
+    button.classList.add("loading");
+    button.setAttribute("aria-busy", "true");
+  }
+  try {
+    var result = await DataStore.suggestNickname(
+      profile.nickname,
+      input.value,
+    );
+    if (!result || !result.ok || !result.nickname) {
+      if (!options.silent && options.showNotice)
+        options.showNotice(
+          "추천할 닉네임을 찾지 못했어요. 한 번 더 눌러 주세요.",
+        );
+      return false;
+    }
+    /* 자동 추천이 늦게 도착했을 때, 그 사이 저장된 이름이 생겼거나
+       사용자가 직접 입력했다면 그 값을 덮어쓰지 않는다. */
+    if (
+      options.onlyIfUnchanged &&
+      (profile.nickname || input.value !== initialValue)
+    )
+      return false;
+    input.value = result.nickname;
+    if (options.hideNotice) options.hideNotice();
+    if (!options.silent) {
+      ensureAudio();
+      playSound("pop");
+      input.focus();
+      if (input.select) input.select();
+    }
+    return true;
+  } catch (e) {
+    if (!options.silent && options.showNotice)
+      options.showNotice(
+        "추천할 닉네임을 찾지 못했어요. 한 번 더 눌러 주세요.",
+      );
+    return false;
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.classList.remove("loading");
+      button.removeAttribute("aria-busy");
+    }
+  }
+}
+var nickRecommendBtn = document.getElementById("nickRecommendBtn");
+var setNickRecommendBtn = document.getElementById("setNickRecommendBtn");
+if (nickRecommendBtn)
+  nickRecommendBtn.addEventListener("click", function () {
+    fillRecommendedNickname(nickInput, nickRecommendBtn, {
+      showNotice: showStartNickNotice,
+      hideNotice: hideStartNickNotice,
+    });
+  });
+if (setNickRecommendBtn)
+  setNickRecommendBtn.addEventListener("click", function () {
+    fillRecommendedNickname(setNickInput, setNickRecommendBtn, {
+      showNotice: showSettingsNickNotice,
+      hideNotice: hideSettingsNickNotice,
+    });
+  });
+/* 처음 들어오면 추천 닉네임을 미리 채워 둔다.
+   이미 저장된 닉네임이 있으면 그 이름을 보여 준다. */
+function autoFillStartNickname() {
+  if (profile.nickname) {
+    nickInput.value = profile.nickname;
+    return;
+  }
+  if (nickInput.value) return;
+  fillRecommendedNickname(nickInput, nickRecommendBtn, {
+    silent: true,
+    onlyIfUnchanged: true,
+    hideNotice: hideStartNickNotice,
+  });
+}
+autoFillStartNickname();
 /* 마이페이지: 예전 랭킹 내 기록(프로필·자산·통계) + 마스코트 옷장 */
 function renderMyPage() {
   profile.bestLevel = Math.max(profile.bestLevel, G.level);
@@ -9150,9 +9984,10 @@ function renderAssetBox() {
       ASSETS[next].name + " 사기 · " + fmtNum(ASSETS[next].price) + " (가게 열고 구매)";
     btn.disabled = true;
   } else if (!assetShopRequirementMet(ASSETS[next])) {
+    /* 조건 문구는 짧게: 예) "요트 · 5호점부터 (현재 4개)" */
     btn.textContent =
       ASSETS[next].name + " · " + ASSETS[next].requiredShops +
-      "호점 개방 필요 (" + assetProgressText(ASSETS[next]) + ")";
+      "호점부터 (현재 " + openedShopCount() + "개)";
     btn.disabled = true;
   } else if (totalMoney() < ASSETS[next].price) {
     btn.textContent =
@@ -9171,16 +10006,13 @@ function assetShopRequirementMet(asset) {
   return openedShopCount() >= (asset.requiredShops || 0);
 }
 function assetProgressText(asset) {
+  /* 돈 진행률만 짧게 보여준다. 지점 조건은 버튼 문구에서 따로 안내한다. */
   var total = totalMoney();
   var pct = Math.min(100, Math.floor((total / asset.price) * 100));
-  var text =
+  return (
     "전체 금액 " + fmtNum(total) + " / " + fmtNum(asset.price) +
-    " (" + pct + "%)";
-  if (!assetShopRequirementMet(asset))
-    text +=
-      " · " + asset.requiredShops + "호점 개방 필요 (현재 " +
-      openedShopCount() + "개)";
-  return text;
+    " (" + pct + "%)"
+  );
 }
 function buyNextAsset() {
   var next = profile.assetTier + 1;
@@ -9393,7 +10225,7 @@ function saveAssetPhoto() {
         navigator
           .share({
             files: [file],
-            title: "HY Food Tycoon 현재 자산",
+            title: "HY 푸드 타이쿤 현재 자산",
             text: assetName + " 앞에서 한 컷",
           })
           .then(function () {
@@ -9864,8 +10696,8 @@ assetShopOverlay.addEventListener("click", function (e) {
 });
 
 /* ── 전체 랭킹 ──
-   데이터는 데이터 계층(DataStore.fetchRankings)이 준다.
-   지금은 가짜 데이터이고, Supabase 연결 시 store.js 안쪽만 교체한다. */
+   데이터는 데이터 계층(DataStore.fetchRankings)이 Supabase
+   rankings 테이블에서 가져온다 (게스트도 조회 가능). */
 function _escHtml(s) {
   return String(s).replace(/[<>&"']/g, function(c) {
     return { "<":"&lt;", ">":"&gt;", "&":"&amp;", '"':"&quot;", "'":'&#39;' }[c];
@@ -9883,15 +10715,47 @@ function _grankRowHtml(rank, entry) {
       : "";
   return '<div class="' + cls + '" data-nick="' + _escHtml(entry.nickname) + '">' +
     '<div class="grank-no">' + rank + '</div>' +
-    '<div class="grank-nick">' + _escHtml(entry.nickname) + '</div>' +
+    '<div class="grank-nick">' + _escHtml(entry.nickname) + (entry.isMe ? " (나)" : "") + '</div>' +
     '<div class="grank-asset">' + assetName + '</div>' +
     '<div class="grank-shops">' + entry.shops + '곳</div>' +
     '<div class="grank-sales">' + fmtNum(entry.sales) + '</div>' +
     '</div>';
 }
 var currentRankList = [];
-function renderGlobalRank() {
-  var list = DataStore.fetchRankings().map(function(e) {
+var rankRenderSeq = 0;
+/* 게스트 안내: 게스트 기록은 서버 동기화가 없어 전체 랭킹에
+   저장되지 않는다. 연동 완료 상태면 안내를 숨긴다. */
+function syncGuestRankNotice() {
+  var notice = document.getElementById("grankGuestNotice");
+  if (!notice) return;
+  notice.classList.toggle(
+    "hidden",
+    DataStore.getAccountState().mode === "linked"
+  );
+}
+async function renderGlobalRank() {
+  syncGuestRankNotice();
+  var seq = ++rankRenderSeq;
+  var myEntry = {
+    nickname: displayNickname(), shops: openedShopCount(),
+    sales: profile.totalSales, isMe: true,
+    gender: profile.ownerGender, assetTier: profile.assetTier,
+    costume: profile.equippedCostume,
+  };
+  document.getElementById("grankList").innerHTML =
+    '<div class="grank-empty">랭킹을 불러오는 중이에요…</div>';
+  document.getElementById("grankMyRow").innerHTML =
+    _grankRowHtml("–", myEntry);
+  currentRankList = [myEntry];
+  /* 연동 상태면 내 최신 기록을 먼저 올리고 조회한다 */
+  if (DataStore.getAccountState().mode === "linked") {
+    saveProfile();
+    DataStore.setRankingMeta({ shopsOpened: openedShopCount() });
+    await DataStore.flushServerSync();
+  }
+  var res = await DataStore.fetchRankings();
+  if (seq !== rankRenderSeq) return; /* 그 사이 다시 열었으면 최신 것만 그림 */
+  var list = (res.rows || []).map(function(e) {
     return {
       nickname: e.nickname, shops: e.shops, sales: e.sales, isMe: false,
       gender: e.gender === "male" ? "male" : "female",
@@ -9899,25 +10763,48 @@ function renderGlobalRank() {
       costume: costumeStyle(e.costume) ? e.costume : "",
     };
   });
-  var myEntry = {
-    nickname: displayNickname(), shops: openedShopCount(),
-    sales: profile.totalSales, isMe: true,
-    gender: profile.ownerGender, assetTier: profile.assetTier,
-    costume: profile.equippedCostume,
-  };
-  list.push(myEntry);
+  /* 서버 목록에 내 닉네임이 있으면 그 행을 내 기록으로 표시한다
+     (게스트면 목록에 없으므로 아래에 내 행을 끼워 순위를 보여준다) */
+  var myNorm = DataStore.normalizeNickname(profile.nickname);
+  var mineIdx = -1;
+  if (myNorm) {
+    for (var mi = 0; mi < list.length; mi++) {
+      if (DataStore.normalizeNickname(list[mi].nickname) === myNorm) {
+        mineIdx = mi;
+        break;
+      }
+    }
+  }
+  if (mineIdx >= 0) list[mineIdx] = myEntry;
+  else list.push(myEntry);
   list.sort(function(a, b) { return b.sales - a.sales; });
   var myRank = -1;
   for (var i = 0; i < list.length; i++) { if (list[i].isMe) { myRank = i + 1; break; } }
   var html = "";
-  list.forEach(function(entry, idx) { if (!entry.isMe) html += _grankRowHtml(idx + 1, entry); });
+  /* 내 행도 리스트에 포함한다 (아래 고정 내 순위와 함께 표시).
+     내 행은 .me 스타일로 하이라이트된다. */
+  list.forEach(function(entry, idx) { html += _grankRowHtml(idx + 1, entry); });
+  if (!res.ok) {
+    html =
+      '<div class="grank-empty">랭킹을 불러오지 못했어요.<br>' +
+      "인터넷 연결을 확인하고 다시 열어주세요.</div>";
+    myRank = "–";
+  } else if (!res.rows || !res.rows.length) {
+    /* 서버 기록이 아직 없으면 내 행 아래에 안내를 덧붙인다 */
+    html +=
+      '<div class="grank-empty">아직 랭킹 기록이 없어요.<br>' +
+      (DataStore.getAccountState().mode === "linked"
+        ? "첫 기록의 주인공이 되어보세요!"
+        : "연동하면 내 기록도 여기에 올라가요.") +
+      "</div>";
+  }
   document.getElementById("grankList").innerHTML = html;
   document.getElementById("grankMyRow").innerHTML = _grankRowHtml(myRank, myEntry);
   currentRankList = list;
 }
 /* 랭킹에서 닉네임 클릭 → 그 사장님 프로필(자산 앞 장면) 보기.
-   서버 연결 후에는 프로필 한 줄(닉네임·자산 단계·성별·매출)을 받아
-   같은 방식으로 장면을 로컬에서 다시 그린다. */
+   rankings 행(닉네임·자산 단계·성별·매출·마스코트 옷)만으로
+   장면을 로컬에서 다시 그린다. 사진 파일은 저장하지 않는다. */
 var otherAssetScene = null;
 function openOtherProfile(entry) {
   if (!otherAssetScene)
@@ -9970,16 +10857,21 @@ function closeRank() {
 document.getElementById("rankBtn").addEventListener("click", openRank);
 document.getElementById("rankClose").addEventListener("click", closeRank);
 document.getElementById("rankDone").addEventListener("click", closeRank);
+/* 게스트 안내의 연동 버튼: 기존 이메일 연동 팝업을 랭킹 위에 연다
+   (닫으면 랭킹으로 돌아온다). */
+document
+  .getElementById("grankLinkBtn")
+  .addEventListener("click", openEmailLink);
 rankOverlay.addEventListener("click", function (e) {
   if (e.target === rankOverlay) closeRank();
 });
 
 /* 마이페이지 팝업: 내 기록 + 자산 장면·사진 저장 + 마스코트 옷장 */
 var myPageOverlay = document.getElementById("myPageOverlay");
-function openMyPage() {
+async function openMyPage() {
   ensureAudio();
   if (nickInput.value.trim()) {
-    var nickResult = tryApplyNickname(nickInput.value);
+    var nickResult = await tryApplyNickname(nickInput.value);
     if (!nickResult.ok) {
       showStartNickNotice(nickResult.message);
       playSound("deny");
@@ -10008,7 +10900,11 @@ nickInput.addEventListener("keydown", function (e) {
   if (e.key === "Enter") document.getElementById("startBtn").click();
 });
 document.addEventListener("keydown", function (e) {
-  /* 이메일 연동 팝업이 설정 위에 겹쳐 있으면 그것부터 닫는다 */
+  /* 연동 팝업이 설정 위에 겹쳐 있으면 그것부터 닫는다 */
+  if (e.key === "Escape" && !googleLinkOverlay.classList.contains("hidden")) {
+    closeGoogleLink();
+    return;
+  }
   if (e.key === "Escape" && !emailLinkOverlay.classList.contains("hidden")) {
     closeEmailLink();
     return;
@@ -10159,10 +11055,10 @@ function beginGame() {
   saveGame();
 }
 nickInput.addEventListener("input", hideStartNickNotice);
-document.getElementById("startBtn").addEventListener("click", function () {
+document.getElementById("startBtn").addEventListener("click", async function () {
   ensureAudio();
   if (nickInput.value.trim()) {
-    var nickResult = tryApplyNickname(nickInput.value);
+    var nickResult = await tryApplyNickname(nickInput.value);
     if (!nickResult.ok) {
       showStartNickNotice(nickResult.message);
       playSound("deny");
@@ -10287,7 +11183,7 @@ function frame(now) {
     var lookX = clamp(player.vx * 0.12, -0.6, 0.6);
     var lookZ = clamp(player.vz * 0.12, -0.6, 0.6);
     camGoal.set(
-      clamp(p.x + lookX, -BOUNDS.x + marginX, BOUNDS.x - marginX),
+      clamp(p.x + lookX, BOUNDS.xMin + marginX, BOUNDS.x - marginX),
       0,
       clamp(p.z + lookZ, BOUNDS.zMin + marginZ, BOUNDS.zMax - marginZ),
     );
@@ -10306,8 +11202,11 @@ function frame(now) {
     placeCamera();
     updateDeliveryDirection();
 
-    renderer.render(scene, camera);
-    if (!document.getElementById("startOverlay").classList.contains("hidden")) {
+    /* 접속 인트로 중에는 인트로 장면만 그리고, 페이드아웃이 시작되면
+       게임 장면도 함께 그려 시작 화면으로 자연스럽게 넘어간다. */
+    if (intro.active) updateIntro(dt);
+    if (!intro.active || intro.fading) renderer.render(scene, camera);
+    if (!intro.active && !document.getElementById("startOverlay").classList.contains("hidden")) {
       genderPreviewFemale.render(G.time, profile.ownerGender !== "male");
       genderPreviewMale.render(G.time, profile.ownerGender === "male");
     }

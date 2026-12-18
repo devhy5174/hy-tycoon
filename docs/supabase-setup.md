@@ -1,75 +1,84 @@
-# HY Food Tycoon — Supabase 연결 준비 문서
+# HY Food Tycoon — Supabase 연결 문서
 
-## 현재 상태 (2026-12-18 기준)
+## 현재 상태 (2026-12-18 실제 연결 완료)
 
-아직 실제 데이터베이스는 연결하지 않았습니다. 지금 게임은 이렇게 동작합니다.
+Supabase 프로젝트 "HY Food Tycoon"
+(`https://dkqpzhfptzvtcyvoiywp.supabase.co`)에 실제로 연결했습니다.
+테이블(profiles / saves / rankings), RLS 정책, 닉네임 중복 검사 RPC,
+가입 시 프로필 자동 생성 트리거는 대시보드에서 실행 완료 상태입니다.
 
 - **게스트 모드**: 가입 없이 바로 플레이합니다. 기록은 이 기기 브라우저의
-  localStorage에만 저장됩니다.
+  localStorage에 저장됩니다.
   - 프로필(닉네임·누적 기록·설정): `hy-burger-profile-v1`
   - 게임 진행 저장(JSON 한 덩어리): `hy-burger-save-v1`
-- **데이터 계층 분리 완료**: 저장·랭킹·계정 접근은 전부
-  `js/data/store.js`의 `DataStore`를 거칩니다. game.js는 localStorage를
-  직접 만지지 않습니다. 그래서 서버를 붙일 때는 store.js 안쪽만 교체하면 됩니다.
-- **이메일 연동 UI는 틀만 있음**: 시작 화면과 설정 팝업에 "이메일 연동하기"
-  버튼과 이메일 입력 팝업(방침·약관 동의 체크 포함)이 있지만, 누르면
-  "아직 준비 중이에요" 안내만 뜨고 입력한 이메일은 저장하지 않습니다.
-- **전체 랭킹은 가짜 데이터**: `DataStore.fetchRankings()`가 하드코딩된
-  배열을 돌려줍니다. 닉네임 중복 검사도 이 가짜 데이터와 비교합니다.
-- **마스코트 옷은 로컬 프로필에 저장**: 구매 목록은
-  `profile.ownedCostumes`(마스코트 옷 id 배열), 착용 중인 옷은
-  `profile.equippedCostume`(마스코트 옷 id 또는 빈 문자열)에 들어갑니다.
-  서버 연결 시 다른 사람도 랭킹 프로필에서 입은 모습을 볼 수 있도록
-  아래처럼 `profiles`와 공개 조회용 `rankings`에 함께 저장합니다.
-- **장식 테마도 로컬 프로필에 저장**: 구매 목록은
-  `profile.ownedDecorations`(장식 테마 id 배열, 예: `["christmas"]`),
-  적용 중인 테마는 `profile.equippedDecoration`(id 또는 빈 문자열)입니다.
-  장식은 내 매장에만 보이는 자기만족 요소라 다른 사람에게 보여줄 필요가
-  없어 `profiles`에만 저장하고 `rankings`에는 복사하지 않습니다.
+  - 네트워크가 끊기거나 라이브러리 로드에 실패해도 게스트 플레이는 막히지 않습니다.
+- **이메일 연동**: 시작 화면/설정에서 이메일 입력 + 방침·약관 동의 후
+  매직 링크 인증 메일을 보냅니다(`signInWithOtp`). 메일 속 링크를 눌러
+  게임 주소로 돌아오면 인증되고, 게스트 기록이 계정으로 이어집니다.
+- **구글 연동 (추가)**: 이메일 연동 버튼 옆 동그란 G 버튼(시작 화면/설정)
+  → 방침·약관 동의 → `signInWithOAuth({ provider: "google" })`로 구글
+  로그인 화면으로 이동했다가 게임 주소로 돌아옵니다. 세션·로그인 병합·
+  서버 저장 흐름은 이메일 연동과 같습니다. 이메일로 연동해 둔 기존
+  사용자는 세션이 그대로 유지되고, 연동 완료 표시는 방식에 따라
+  "구글 연동 완료"/"이메일 연동 완료"로 갈립니다.
+  ⚠️ 대시보드에서 Google provider를 켜기 전에는 G 버튼이 동작하지
+  않으므로, 아래 구글 설정을 먼저 마치고 배포하세요.
+- **로그인 병합**: 서버 기록과 이 기기 기록 중 `savedAt`이 더 최신인
+  진행분을 쓰고, 마스코트 옷·장식 구매 목록은 합치고(union), 자산 단계와
+  누적 기록은 큰 값을 남깁니다. 서버에 저장이 없으면 게스트 진행분을 올립니다.
+- **서버 저장**: 변경 후 6초 디바운스로 profiles/saves/rankings를 업서트하고,
+  랭킹을 열 때와 백그라운드로 갈 때 즉시 저장을 시도합니다.
+  데이터 초기화 시 서버 saves 행도 삭제합니다(닉네임·랭킹 기록은 유지).
+- **전체 랭킹**: rankings 테이블 조회(게스트도 읽기 가능, total_sales 내림차순).
+  연결 실패 시 안내 문구를 보여주고 내 행은 로컬 기록으로 표시합니다.
+- **닉네임 중복 검사**: `check_nickname_available` RPC. 연결이 안 되면
+  막지 않고 통과시키며, 최종 방지는 profiles 닉네임 unique 인덱스가 합니다.
+- **마스코트 옷**: `profiles.owned_costumes`/`equipped_costume`에 저장하고,
+  다른 사람이 랭킹 프로필에서 볼 수 있도록 공개 조회용
+  `rankings.equipped_costume`에도 같은 값을 복사합니다.
+- **장식 테마**: `profiles.owned_decorations`/`equipped_decoration`에 저장합니다.
+  내 매장에만 보이므로 rankings에는 복사하지 않습니다.
   새 이벤트 장식을 추가하면 아래 체크 제약 id 목록에도 새 id를 넣습니다.
-- **설정 값 자리만 마련됨**: `.env.example`(값 비어 있음)과
-  `js/data/supabase-config.js`(값 비어 있음, 아직 import 안 함).
-  실제 키는 어디에도 들어 있지 않습니다.
+- **설정값**: `js/data/supabase-config.js`에 프로젝트 URL과 publishable key
+  (공개용, 예전 anon key)가 들어 있습니다. 라이브러리는
+  `lib/supabase.min.js`로 로컬에 포함했습니다.
+  ⚠️ service_role / secret 키는 절대 게임 코드에 넣지 마세요.
 
-## 실제 연결 시 교체 지점 (store.js 안쪽)
+## 대시보드에서 남은 설정
 
-| 지금 (게스트) | 연결 후 (Supabase) |
+- [ ] Authentication → Email Templates → Magic Link or OTP 템플릿에
+      `{{ .ConfirmationURL }}` 링크 넣기 (없으면 메일 속 링크를 눌러
+      연동할 수 없습니다)
+- [ ] Authentication → URL Configuration에 Site URL과 Redirect URLs로
+      배포 주소 `https://delicate-pond-f4ec.hello-hywebstudio.workers.dev/` 등록
+      (등록 전에는 매직 링크가 기본 주소로 돌아갈 수 있습니다)
+- [ ] 로컬 테스트 시 Redirect URLs에 `http://localhost:포트/`도 추가
+- [ ] 구글 연동: Google Cloud Console에서 OAuth 클라이언트 ID(웹 애플리케이션) 생성
+      - 승인된 자바스크립트 원본: `https://delicate-pond-f4ec.hello-hywebstudio.workers.dev`
+      - 승인된 리디렉션 URI: `https://dkqpzhfptzvtcyvoiywp.supabase.co/auth/v1/callback`
+      - OAuth 동의 화면(앱 이름 HY Food Tycoon, 지원 이메일) 설정
+- [ ] Supabase Authentication → Providers → Google 활성화 후
+      위 클라이언트 ID/시크릿 등록 (시크릿은 대시보드에만, 코드·채팅 금지)
+- [ ] 개인정보처리방침 시행일·보호책임자 채우기
+      (문의 이메일 hello.hywebstudio@gmail.com 입력 완료,
+      위탁 업체명은 Supabase로 갱신 완료)
+
+## 연결 지점 (store.js 안쪽, 구현 완료)
+
+| 기능 | 구현 |
 |---|---|
-| `getAccountState()` → 항상 guest | `supabase.auth.getSession()` 결과로 판정 |
-| `requestEmailLink(email)` → 준비 중 응답 | `supabase.auth.signInWithOtp({ email, options: { emailRedirectTo } })` |
-| `loadProfileData()` / `saveProfileData()` → localStorage | `profiles` 테이블 한 줄 조회 / 업서트 (마스코트 옷·장식 테마 구매 목록·착용/적용 상태 포함) |
-| `loadSaveRaw()` / `saveSaveData()` / `clearSaveData()` → localStorage | `saves` 테이블 `save_data`(jsonb) 조회 / 업서트 / 삭제 |
-| `fetchRankings()` → 가짜 배열 | `rankings` 테이블 조회 (total_sales 내림차순, `equipped_costume` 포함) |
-| `checkNicknameAvailable()` → 가짜 데이터 비교 | `check_nickname_available` RPC 호출 (아래 SQL 참고) |
+| `init()` / `getAccountState()` | 세션 복원 + `onAuthStateChange`로 계정 상태 유지 |
+| `requestEmailLink(email)` | `supabase.auth.signInWithOtp({ email, options: { emailRedirectTo, shouldCreateUser: true } })` |
+| `signInWithGoogle()` | `supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo, queryParams: { prompt: "select_account" } } })` |
+| `signOut()` | `supabase.auth.signOut()` (설정 계정 행 로그아웃 버튼) |
+| `saveProfileData()` / `saveSaveData()` | 로컬 저장 + 디바운스 서버 업서트 (profiles/saves/rankings) |
+| `fetchServerData()` | 로그인 병합용 profiles/saves/rankings 조회 |
+| `clearSaveData()` | 로컬 + 서버 saves 행 삭제 (프로필·랭킹 유지) |
+| `fetchRankings()` | rankings 테이블 조회 (total_sales 내림차순, `equipped_costume` 포함) |
+| `checkNicknameAvailable()` | `check_nickname_available` RPC 호출 |
 
-주의: 서버 호출은 비동기입니다. 연결할 때는 store.js 함수들을 `async`로 바꾸고
-game.js 호출부에 `await`를 붙이는 작업이 함께 필요합니다.
-게스트 기록을 연동 계정으로 옮길 때는 localStorage의 프로필/저장 JSON을
-그대로 서버에 업서트하면 됩니다 (저장 형식이 이미 JSON 한 덩어리라 변환 불필요).
-
-## 연결 순서 체크리스트
-
-- [ ] Supabase 프로젝트 만들기 (이미 만든 프로젝트가 있으면 대시보드에서 다시 깨우기)
-- [ ] 대시보드 → Settings → API에서 Project URL과 anon public 키 복사
-      → `js/data/supabase-config.js` 빈칸과 `.env`(로컬 메모용)에 채우기
-      (⚠️ service_role 키는 절대 게임 코드에 넣지 않기)
-- [ ] 대시보드 → Authentication → Providers에서 Email 켜기
-      (이메일 링크 방식이면 비밀번호 없이 인증 메일 링크로 로그인)
-- [ ] 대시보드 → Authentication → URL Configuration에
-      Site URL과 Redirect URLs로 게임 주소 등록 (로컬 테스트 주소 포함)
-- [ ] 아래 SQL을 대시보드 → SQL Editor에 붙여넣고 실행 (테이블 + RLS 정책)
-- [ ] index.html에 Supabase JS 라이브러리 추가
-      (`https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2`)
-- [ ] store.js 안쪽을 위 교체 지점 표대로 서버 호출로 교체 + 비동기 전환
-- [ ] 게스트 기록 → 연동 계정으로 옮기는 흐름 테스트
-- [ ] 닉네임 중복·주 1회 변경 규칙이 서버에서도 지켜지는지 테스트
-- [ ] 마스코트 옷 구매·착용·벗기 후 다른 계정/기기 랭킹 프로필에도
-      착용 모습이 반영되는지 테스트
-- [ ] 장식 테마 구매·적용·해제 후 다른 기기에서도 매장 장식이
-      같은 상태로 이어지는지 테스트
-- [ ] 개인정보처리방침의 위탁 업체명을 "클라우드 서비스 제공업체"에서
-      실제 업체명(Supabase)으로 갱신하고 시행일·문의 이메일 채우기
-- [ ] 배포 전 `js/game.js`의 `DEV_UNLOCK_ALL`을 `false`로 되돌렸는지 확인
+검증: `node tools/supabase-test.mjs` (가짜 클라이언트로 매핑·차단·게스트 동작 확인).
+실제 프로젝트 rankings 조회와 닉네임 RPC도 publishable key로 응답을 확인했습니다.
 
 ---
 
@@ -486,11 +495,15 @@ store.js 안쪽을 교체할 때 쓰는 모양입니다. 지금은 넣지 마세
 var supabase = window.supabase.createClient(
   SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey);
 
-// 이메일 인증 메일 보내기 (requestEmailLink 교체)
+// 매직 링크 인증 메일 보내기 (requestEmailLink)
 await supabase.auth.signInWithOtp({
   email: email,
-  options: { emailRedirectTo: SUPABASE_CONFIG.redirectUrl || location.origin },
+  options: {
+    emailRedirectTo: SUPABASE_CONFIG.redirectUrl || location.origin,
+    shouldCreateUser: true,
+  },
 });
+
 
 // 현재 로그인 상태 (getAccountState 교체)
 var session = (await supabase.auth.getSession()).data.session;

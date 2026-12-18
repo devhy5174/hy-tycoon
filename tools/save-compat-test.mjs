@@ -83,7 +83,7 @@ const legacy = legacyToBurgerState({ version: 3, ...base });
 check("v3 저장분 버거로 이어받기", legacy && legacy.money === 123456 && legacy.expansion === 4);
 
 console.log("[비용 함수 무결성]");
-check("직원 비용표", padCostFn("employee")(0) === 50 && padCostFn("employee")(5) === 2600);
+check("직원 비용표", padCostFn("employee")(0) === 50 && padCostFn("employee")(5) === 2000);
 check("확장 비용 배율", expandCostFn("bungeoppang")(0) > expandCostFn("burger")(0));
 const crownCost = menuCostFn("pizza", 7)(5);
 const afterCrown = menuCostFn("pizza", 7)(6);

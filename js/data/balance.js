@@ -27,49 +27,49 @@ export var BALANCE = {
       basePrice: 10,
       expandCostMultiplier: 1.0,
       startMoney: 20,
-      menuCosts: [80, 240, 900, 2200, 5200, 12000, 27000],
+      menuCosts: [80, 240, 900, 1900, 3900, 7800, 14900],
     },
     pizza: {
       basePrice: 16,
-      expandCostMultiplier: 6.0,
+      expandCostMultiplier: 5.0,
       startMoney: 30,
-      menuCosts: [120, 360, 1440, 3520, 8320, 19200, 43200],
+      menuCosts: [120, 360, 1440, 3000, 6200, 12500, 23800],
     },
     donut: {
       basePrice: 21,
-      expandCostMultiplier: 8.8,
+      expandCostMultiplier: 7.5,
       startMoney: 50,
-      menuCosts: [150, 450, 1890, 4620, 10920, 25200, 56700],
+      menuCosts: [150, 450, 1890, 3900, 8200, 16400, 31200],
     },
     sushi: {
       basePrice: 28,
-      expandCostMultiplier: 12.8,
+      expandCostMultiplier: 9.5,
       startMoney: 70,
-      menuCosts: [200, 580, 2520, 6160, 14560, 33600, 75600],
+      menuCosts: [200, 580, 2520, 5200, 10900, 21800, 41600],
     },
     ramen: {
       basePrice: 36,
-      expandCostMultiplier: 18.0,
+      expandCostMultiplier: 13.0,
       startMoney: 90,
-      menuCosts: [260, 750, 3240, 7920, 18720, 43200, 97200],
+      menuCosts: [260, 750, 3240, 6700, 14000, 28100, 53500],
     },
     dessert: {
       basePrice: 46,
-      expandCostMultiplier: 25.0,
+      expandCostMultiplier: 17.5,
       startMoney: 110,
-      menuCosts: [320, 920, 4140, 10120, 23920, 55200, 124200],
+      menuCosts: [320, 920, 4140, 8600, 17900, 35900, 68300],
     },
     icecream: {
       basePrice: 58,
-      expandCostMultiplier: 34.0,
+      expandCostMultiplier: 23.0,
       startMoney: 130,
-      menuCosts: [390, 1120, 5220, 12760, 30160, 69600, 156600],
+      menuCosts: [390, 1120, 5220, 10800, 22600, 45300, 86100],
     },
     bungeoppang: {
       basePrice: 75,
-      expandCostMultiplier: 44.0,
+      expandCostMultiplier: 28.5,
       startMoney: 150,
-      menuCosts: [470, 1350, 6750, 16500, 39000, 90000, 202500],
+      menuCosts: [470, 1350, 6750, 14000, 29300, 58500, 111400],
     },
   },
 
@@ -79,12 +79,12 @@ export var BALANCE = {
        버거는 티어가 8개(0~7), 나머지 지점은 7개(0~6)라서
        버거만 마지막 배율(18.6)까지 쓴다.
      infinitePriceGrowth: 왕관 메뉴 이후 무한 티어 단가 성장률 1.20.
-     infiniteCostGrowth: 왕관 이후 메뉴 구매 비용 성장률 1.55.
+     infiniteCostGrowth: 왕관 이후 메뉴 구매 비용 성장률 1.42.
        이름 있는 메뉴 비용표 마지막 값에서 이어져 급증·급락이 없다. */
   menu: {
     tierPriceMultipliers: [1, 1.6, 2.4, 3.6, 5.4, 8.2, 12.4, 18.6],
     infinitePriceGrowth: 1.2,
-    infiniteCostGrowth: 1.55,
+    infiniteCostGrowth: 1.42,
   },
 
   /* ---- 지점 해금 조건 ----
@@ -111,14 +111,16 @@ export var BALANCE = {
   /* ---- 패드 비용 ----
      baseCosts: 초반 비용표. 표를 넘어서면 growth 배율로 무한히 오른다.
      메뉴 패드 비용표는 지점마다 달라서 shops[].menuCosts에 있다.
-     확장 패드는 baseCosts에 지점별 expandCostMultiplier를 곱한다. */
+     확장 패드는 baseCosts에 지점별 expandCostMultiplier를 곱한다.
+     초반 비용표 앞부분은 유지하고, 직원·테이블·확장은 후반 항목과
+     성장률을 낮춰 스시 지점 이후 비용이 갑자기 치솟지 않게 했다. */
   pads: {
-    employee: { baseCosts: [50, 150, 350, 700, 1400, 2600], growth: 2.0 },
-    menu: { growth: 1.75 },
-    expand: { baseCosts: [200, 600, 1600, 3600, 8000], growth: 2.0 },
+    employee: { baseCosts: [50, 150, 350, 700, 1200, 2000], growth: 1.65 },
+    menu: { growth: 1.42 },
+    expand: { baseCosts: [200, 600, 1600, 3300, 6800], growth: 1.75 },
     cap: { baseCosts: [50, 130, 300, 650, 1400, 3000], growth: 2.0 },
     speed: { baseCosts: [60, 150, 330, 700, 1500, 3200], growth: 2.0 },
-    table: { baseCosts: [40, 110, 240, 480, 950, 1900, 3600], growth: 2.0 },
+    table: { baseCosts: [40, 110, 240, 480, 950, 1600, 2700], growth: 1.65 },
   },
 
   /* ---- 자동 수익 (플레이 중에만 적립, 오프라인 없음) ----
@@ -173,12 +175,13 @@ export var BALANCE = {
   /* ---- 배달 주문 (사장님만 처리하는 보너스 이벤트) ----
      requiredExpansion: 이 지점 매장 확장이 이 단계 이상이어야 등장한다.
      firstDelaySec: 조건을 채운 뒤 첫 배달까지의 대기 (기능 발견용으로 짧게).
-     intervalSec: 배달원이 떠난 뒤 다음 배달까지의 간격 (너무 자주 오지 않게).
+     intervalSec: 배달원이 떠난 뒤 다음 배달까지의 간격 (약 30초마다
+       자주 오되, 주문량과 보상 배율을 낮춰 전체 수익이 과하게 늘지 않게).
      timeLimitSec: 멈춘 뒤 음식을 다 건네야 하는 제한 시간.
        시간이 지나면 배달원은 그냥 떠나고 페널티는 없다.
      rewardMultiplier: 보상 = 실제 판매 단가 × 주문 개수 × 이 배율.
-     orderCapRatioMin: 주문 개수 하한 비율 (사장님 적재량 기준).
-       주문 개수는 적재량의 이 비율~100% 사이에서 정해져 적재량을
+     orderCapRatioMin/Max: 주문 개수 비율 범위 (사장님 적재량 기준).
+       주문 개수는 적재량의 이 범위 안에서 정해져 적재량을
        넘지 않으므로 한 번에 다 나를 수 있고, 부분 전달도 가능하다.
      minOrder: 주문 개수 최소값 (적재량이 작아도 이만큼은 주문한다). */
   /* ---- 스타일 상점 (마스코트 옷, 자기만족·자랑용) ----
@@ -202,12 +205,13 @@ export var BALANCE = {
 
   delivery: {
     requiredExpansion: 1,
-    firstDelaySec: { min: 30, max: 50 },
-    intervalSec: { min: 90, max: 150 },
+    firstDelaySec: { min: 20, max: 30 },
+    intervalSec: { min: 25, max: 35 },
     timeLimitSec: 45,
-    rewardMultiplier: 1.5,
-    orderCapRatioMin: 0.6,
-    minOrder: 3,
+    rewardMultiplier: 1.1,
+    orderCapRatioMin: 0.25,
+    orderCapRatioMax: 0.4,
+    minOrder: 2,
   },
 };
 
@@ -257,7 +261,7 @@ export function padCostFn(padId) {
 /* 메뉴 업그레이드 패드 비용 함수 (지점별 비용표 사용).
    구매 인덱스 level은 현재 메뉴 티어와 같다 (level 티어에서 다음 티어로).
    이름 있는 메뉴까지는 비용표를 쓰고, 왕관 이후는 비용표 마지막 값에서
-   infiniteCostGrowth(1.55)로 이어진다. 버거는 이름 메뉴가 8개라 비용표
+   infiniteCostGrowth(1.42)로 이어진다. 버거는 이름 메뉴가 8개라 비용표
    7개가 왕관 구매까지, 나머지는 7개 중 마지막 값이 왕관 다음 구매의
    기준값이 돼 연결 지점에서 비용이 떨어지거나 급증하지 않는다. */
 export function menuCostFn(shopId, namedTierCount) {
@@ -359,14 +363,14 @@ export function deliveryDelaySec(first, rand) {
   return range.min + r * (range.max - range.min);
 }
 
-/* 주문 개수: 사장님 적재량의 orderCapRatioMin~100% 사이, 최소 minOrder.
+/* 주문 개수: 사장님 적재량의 orderCapRatioMin~Max 사이, 최소 minOrder.
    적재량을 넘지 않아 한 번에 다 나를 수 있다. */
 export function deliveryOrderCount(carryCap, rand) {
   var cap = Math.max(1, Math.floor(carryCap) || 1);
   var r = typeof rand === "number" ? rand : Math.random();
   var ratio =
     BALANCE.delivery.orderCapRatioMin +
-    r * (1 - BALANCE.delivery.orderCapRatioMin);
+    r * (BALANCE.delivery.orderCapRatioMax - BALANCE.delivery.orderCapRatioMin);
   var n = Math.ceil(cap * ratio);
   return Math.max(Math.min(BALANCE.delivery.minOrder, cap), Math.min(cap, n));
 }

@@ -628,3 +628,176 @@
     animation: none;
   }
 }
+
+/* ============================================================
+   A 로고 크림 HUD 스타일 (2026-12-18)
+   팝업 A안(css/popup.css 맨 아래 블록)과 같은 기준으로 통일:
+   로고 5색(레드 #E23A32 · 치즈 옐로 #F7D04E · 번 골드 #E0A94D ·
+   양상추 그린 #6EB24C · 패티 브라운 #603D25), 크림 #FFF9EE 바탕,
+   1px 연한 선, 소프트 그림자. 굵은 갈색 테두리와 하드 그림자는
+   HUD에서 사라진다. 제목·배지 페이퍼로지, 본문·숫자 Pretendard
+   (페이퍼로지 @font-face는 popup.css에 정의돼 있다).
+   3D 화면 위에 떠 있어 크림은 거의 불투명하게 깔아 가독성을 지키고,
+   backdrop blur는 발열 부담이 있어 쓰지 않는다.
+   크기·위치·모바일 배치 규칙은 위쪽 기존 규칙 그대로 두고
+   색·선·그림자·폰트만 덮는다. 아이콘·기능·로직은 기존 그대로.
+   ============================================================ */
+#hud {
+  --logo-red: #e23a32;
+  --logo-cheese: #f7d04e;
+  --logo-bun: #e0a94d;
+  --logo-lettuce: #6eb24c;
+  --logo-patty: #603d25;
+  --hud-ink: #40291a;
+  --hud-sub: #96755a;
+  --hud-line: #ecd9b4;
+  --hud-cream: rgba(255, 249, 238, 0.96);
+  --hud-shadow: 0 4px 14px rgba(96, 61, 37, 0.18),
+    0 1px 4px rgba(96, 61, 37, 0.1);
+  --hud-shadow-sm: 0 2px 6px rgba(96, 61, 37, 0.14);
+  font-family: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo",
+    "Malgun Gothic", system-ui, sans-serif;
+  color: var(--hud-ink);
+}
+
+/* 레벨·돈·적재량 알약 */
+.pill {
+  background: var(--hud-cream);
+  border: 1px solid var(--hud-line);
+  box-shadow: var(--hud-shadow);
+  color: var(--hud-ink);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.pill .lv {
+  background: var(--logo-red);
+  color: #fff;
+  font-family: "Paperlogy", "Pretendard Variable", Pretendard, sans-serif;
+  font-weight: 800;
+  letter-spacing: 0;
+  box-shadow: 0 3px 8px rgba(226, 58, 50, 0.3);
+}
+#menuLabel {
+  font-weight: 700;
+}
+#moneyNum,
+#carryNum {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+/* 아이콘 버튼(가게·랭킹·상점·마이페이지·음악·효과음·초기화·설정) */
+.icon-btn {
+  background: var(--hud-cream);
+  border: 1px solid var(--hud-line);
+  color: var(--logo-patty);
+  box-shadow: var(--hud-shadow);
+  font-family: inherit;
+}
+.icon-btn:active {
+  transform: translateY(1px);
+  box-shadow: var(--hud-shadow-sm);
+}
+.icon-btn:focus-visible {
+  outline: 2px solid var(--logo-red);
+  outline-offset: 2px;
+}
+.icon-btn.off {
+  opacity: 0.55;
+  color: var(--hud-sub);
+}
+.new-dot {
+  background: var(--logo-red);
+  border: 2px solid #fff9ee;
+  box-shadow: 0 3px 8px rgba(226, 58, 50, 0.35);
+  font-family: "Paperlogy", "Pretendard Variable", Pretendard, sans-serif;
+  font-weight: 800;
+  line-height: 17px;
+}
+
+/* 목표 안내: 어두운 갈색 바탕 → 크림 알약, 강조는 레드 */
+#objective {
+  background: var(--hud-cream);
+  color: var(--hud-ink);
+  border: 1px solid var(--hud-line);
+  box-shadow: var(--hud-shadow);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+#objective b {
+  color: var(--logo-red);
+  font-weight: 800;
+}
+
+/* 토스트 말풍선 */
+#toast {
+  background: #fff9ee;
+  border: 1px solid var(--hud-line);
+  color: var(--hud-ink);
+  font-family: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo",
+    sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  box-shadow: 0 10px 24px rgba(96, 61, 37, 0.22),
+    0 2px 8px rgba(96, 61, 37, 0.12);
+}
+#toast::after {
+  background: #fff9ee;
+  border-right: 1px solid var(--hud-line);
+  border-bottom: 1px solid var(--hud-line);
+}
+#toast small {
+  color: var(--hud-sub);
+  font-weight: 600;
+}
+
+/* 배달 방향 배지: 청록 → 치즈 옐로 + 패티 글자(작은 글자 대비 확보) */
+#deliveryDirection {
+  background: var(--logo-cheese);
+  border: 1px solid #eec95e;
+  box-shadow: 0 6px 16px rgba(224, 169, 77, 0.45),
+    0 2px 6px rgba(96, 61, 37, 0.16);
+  color: var(--logo-patty);
+  font-family: "Paperlogy", "Pretendard Variable", Pretendard, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+/* 플로팅 팝업 (+214 등) */
+.popup {
+  background: #fff9ee;
+  border: 1px solid var(--hud-line);
+  color: #4c7d33;
+  font-family: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo",
+    sans-serif;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--hud-shadow);
+}
+.popup::after {
+  background: #fff9ee;
+  border-right: 1px solid var(--hud-line);
+  border-bottom: 1px solid var(--hud-line);
+}
+
+/* 조이스틱·힌트: 크림 톤으로만 맞추고 반투명 유지 */
+#joyBase {
+  border: 1.5px solid rgba(255, 249, 238, 0.9);
+  background: rgba(255, 249, 238, 0.22);
+  box-shadow: 0 4px 14px rgba(96, 61, 37, 0.14);
+}
+#joyKnob {
+  background: rgba(255, 249, 238, 0.94);
+  border: 1px solid var(--hud-line, #ecd9b4);
+  box-shadow: 0 4px 12px rgba(96, 61, 37, 0.25);
+}
+#joyHint {
+  border: 1.5px dashed rgba(224, 169, 77, 0.9);
+  background: rgba(255, 249, 238, 0.85);
+  color: var(--logo-patty, #603d25);
+  font-family: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo",
+    sans-serif;
+  font-weight: 700;
+  text-shadow: none;
+  box-shadow: 0 4px 14px rgba(96, 61, 37, 0.14);
+}

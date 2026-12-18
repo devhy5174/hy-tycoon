@@ -27,3 +27,68 @@ body {
   display: block;
   touch-action: none;
 }
+
+/* 접속 인트로: 하얀 배경 전체 화면. 시작 화면(.overlay z-index 20)보다
+   위에 있고, 끝나면 페이드아웃되며 시작 화면이 드러난다.
+   캐릭터+버거 탑은 화면 중앙에 작게(높이 약 42%) 배치되고,
+   글씨는 캐릭터 발 아래 10px 위치에 JS가 맞춰 붙인다. */
+#introOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: #ffffff;
+  overflow: hidden;
+  transition: opacity 0.38s ease;
+}
+#introOverlay.intro-hide {
+  opacity: 0;
+  pointer-events: none;
+}
+#introCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#introText {
+  position: absolute;
+  left: 50%;
+  /* JS가 발 위치를 투영해 top을 다시 맞춘다. 그전 기본값은
+     중앙 배치된 캐릭터 발끝(화면 높이 약 71%) 아래 10px. */
+  top: calc(71% + 10px);
+  transform: translateX(-50%);
+  margin: 0;
+  /* A 로고 크림 스타일과 통일: 제목 글씨는 페이퍼로지
+     (@font-face는 css/popup.css, 본문 폴백은 Pretendard) */
+  font-family: "Paperlogy", "Pretendard Variable", Pretendard,
+    "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  font-size: clamp(17px, 4.6vw, 22px);
+  line-height: 1.1;
+  color: #3a2417;
+  white-space: nowrap;
+}
+.intro-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.12em;
+  background: #e33e2b;
+  animation: introCursorBlink 0.8s steps(1) infinite;
+}
+@keyframes introCursorBlink {
+  50% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #introOverlay {
+    transition: none;
+  }
+  .intro-cursor {
+    animation: none;
+  }
+}
