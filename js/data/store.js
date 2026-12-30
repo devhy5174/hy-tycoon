@@ -1157,7 +1157,7 @@ export var DataStore = {
     return sb
       .from("rankings")
       .select(
-        "nickname, shops_opened, total_sales, owner_gender, " +
+        "user_id, nickname, shops_opened, total_sales, owner_gender, " +
           "asset_tier, equipped_costume",
       )
       .order("total_sales", { ascending: false })
@@ -1167,6 +1167,7 @@ export var DataStore = {
           return { ok: false, reason: "error", rows: [] };
         var rows = (res.data || []).map(function (row) {
           return {
+            userId: row.user_id || "",
             nickname: row.nickname,
             shops: row.shops_opened,
             sales: row.total_sales,

@@ -11060,11 +11060,18 @@ async function renderGlobalRank() {
       costume: costumeStyle(e.costume) ? e.costume : "",
     };
   });
-  /* 서버 목록에 내 닉네임이 있으면 그 행을 내 기록으로 표시한다
-     (게스트면 목록에 없으므로 아래에 내 행을 끼워 순위를 보여준다) */
+  /* 서버 목록에서 내 행을 찾는다.
+     1순위: user_id 일치 (닉네임이 달라도 정확히 내 행을 찾음)
+     2순위: 닉네임 일치 (로그인 없는 경우 폴백) */
+  var myUserId = DataStore.getAccountState().userId || "";
   var myNorm = DataStore.normalizeNickname(profile.nickname);
   var mineIdx = -1;
-  if (myNorm) {
+  if (myUserId) {
+    for (var mi = 0; mi < list.length; mi++) {
+      if (list[mi].userId === myUserId) { mineIdx = mi; break; }
+    }
+  }
+  if (mineIdx < 0 && myNorm) {
     for (var mi = 0; mi < list.length; mi++) {
       if (DataStore.normalizeNickname(list[mi].nickname) === myNorm) {
         mineIdx = mi;
