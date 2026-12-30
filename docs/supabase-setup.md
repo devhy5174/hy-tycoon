@@ -12,20 +12,38 @@ Supabase 프로젝트 "HY Food Tycoon"
   - 프로필(닉네임·누적 기록·설정): `hy-burger-profile-v1`
   - 게임 진행 저장(JSON 한 덩어리): `hy-burger-save-v1`
   - 네트워크가 끊기거나 라이브러리 로드에 실패해도 게스트 플레이는 막히지 않습니다.
-- **이메일 연동**: 시작 화면/설정에서 이메일 입력 + 방침·약관 동의 후
-  매직 링크 인증 메일을 보냅니다(`signInWithOtp`). 메일 속 링크를 눌러
-  게임 주소로 돌아오면 인증되고, 게스트 기록이 계정으로 이어집니다.
-- **구글 연동 (추가)**: 이메일 연동 버튼 옆 동그란 G 버튼(시작 화면/설정)
-  → 방침·약관 동의 → `signInWithOAuth({ provider: "google" })`로 구글
-  로그인 화면으로 이동했다가 게임 주소로 돌아옵니다. 세션·로그인 병합·
-  서버 저장 흐름은 이메일 연동과 같습니다. 이메일로 연동해 둔 기존
-  사용자는 세션이 그대로 유지되고, 연동 완료 표시는 방식에 따라
-  "구글 연동 완료"/"이메일 연동 완료"로 갈립니다.
-  ⚠️ 대시보드에서 Google provider를 켜기 전에는 G 버튼이 동작하지
+- **게스트 안내**: 시작 화면·설정·랭킹에서 지금은 게스트이며,
+  랭킹 등록과 다른 기기 이어하기는 연동이 필요하고, 연동하지 않으면
+  이 브라우저에만 저장된다고 안내합니다.
+- **구글 연동 (메인)**: 시작 화면·설정·랭킹의 메인 버튼 → 방침·약관
+  동의 → 현재 게스트 기록을 로컬에 확정 저장 →
+  `signInWithOAuth({ provider: "google" })`로 구글 로그인 화면으로
+  이동했다가 게임 주소로 돌아옵니다. 돌아오면 게스트 기록과 서버
+  기록 중 더 진행된 쪽을 계정 saves/profiles/rankings에 올립니다.
+  ⚠️ 대시보드에서 Google provider를 켜기 전에는 구글 버튼이 동작하지
   않으므로, 아래 구글 설정을 먼저 마치고 배포하세요.
-- **로그인 병합**: 서버 기록과 이 기기 기록 중 `savedAt`이 더 최신인
-  진행분을 쓰고, 마스코트 옷·장식 구매 목록은 합치고(union), 자산 단계와
-  누적 기록은 큰 값을 남깁니다. 서버에 저장이 없으면 게스트 진행분을 올립니다.
+- **이메일 연동 (보조)**: 이미 이메일로 연동한 사용자의 로그인 경로는
+  유지합니다. 이메일 입력 + 방침·약관 동의 후 현재 기록을 로컬에
+  확정 저장하고 매직 링크 인증 메일을 보냅니다(`signInWithOtp`).
+  게스트 기록을 이어받으려면 지금 플레이 중인 같은 브라우저에서
+  메일 속 링크를 열어야 합니다. 다른 브라우저나 새 창에서 열면
+  게스트 기록이 이어지지 않을 수 있습니다.
+- **실패 시 보존**: 로그인 실패·취소, 이메일 발송 실패, 서버 기록
+  조회 실패 시 로컬 게스트 기록을 지우거나 빈 기록으로 덮지 않습니다.
+  서버 조회가 실패하면 병합을 마친 것으로 치지 않고 업로드를 막은 채
+  재시도합니다.
+- **로그인 병합**: 로컬 프로필·게임 저장에는 `ownerUserId` 소유 표시를
+  남깁니다. 표시가 없는 기존 기록은 게스트 기록으로 취급해 처음 연동할
+  때만 병합합니다. 같은 계정 재로그인에서는 서버 기록과 이 기기 기록 중
+  진행도가 확실히 앞선 쪽을 쓰고, 진행도가 비슷하면 `savedAt`이 더
+  최신인 쪽을 씁니다(`store.js`의 `planAccountMerge`/`chooseMergeSave`).
+  다른 계정 소유 로컬 기록은 새 계정에 병합·업로드하지 않고 그 계정의
+  서버 기록만 불러오며, 서버 기록이 없거나 비어 있으면 새 게임으로
+  시작합니다. 명시적 로그아웃 뒤에는 이 기기의 활성 기록과 화면을 새
+  게스트로 분리하고 계정 기록은 서버에 남깁니다. 게스트/같은 계정
+  병합에서는 마스코트 옷·장식 구매 목록을 합치고(union), 자산 단계와
+  누적 기록은 큰 값을 남깁니다. 서버 조회가 실패하면 병합을 마친 것으로
+  치지 않고 업로드를 막은 채 잠시 뒤 재시도합니다.
 - **서버 저장**: 변경 후 6초 디바운스로 profiles/saves/rankings를 업서트하고,
   랭킹을 열 때와 백그라운드로 갈 때 즉시 저장을 시도합니다.
   데이터 초기화 시 서버 saves 행도 삭제합니다(닉네임·랭킹 기록은 유지).
@@ -46,6 +64,10 @@ Supabase 프로젝트 "HY Food Tycoon"
 
 ## 대시보드에서 남은 설정
 
+- [ ] **[필수] Authentication → Providers → Anonymous Sign-in 활성화**
+      게스트 플레이어도 자동으로 익명 user_id를 발급받아 rankings에
+      기록을 올릴 수 있으려면 이 설정이 켜져 있어야 합니다.
+      (꺼져 있으면 signInAnonymously()가 실패하고 순수 게스트로 폴백됩니다.)
 - [ ] Authentication → Email Templates → Magic Link or OTP 템플릿에
       `{{ .ConfirmationURL }}` 링크 넣기 (없으면 메일 속 링크를 눌러
       연동할 수 없습니다)
@@ -70,14 +92,17 @@ Supabase 프로젝트 "HY Food Tycoon"
 | `init()` / `getAccountState()` | 세션 복원 + `onAuthStateChange`로 계정 상태 유지 |
 | `requestEmailLink(email)` | `supabase.auth.signInWithOtp({ email, options: { emailRedirectTo, shouldCreateUser: true } })` |
 | `signInWithGoogle()` | `supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo, queryParams: { prompt: "select_account" } } })` |
-| `signOut()` | `supabase.auth.signOut()` (설정 계정 행 로그아웃 버튼) |
-| `saveProfileData()` / `saveSaveData()` | 로컬 저장 + 디바운스 서버 업서트 (profiles/saves/rankings) |
+| `signOut()` | 현재 계정 동기화 시도 후 `supabase.auth.signOut()`, 활성 로컬을 새 게스트로 분리 |
+| `planAccountMerge()` | 로컬 소유자와 로그인 계정을 비교해 게스트 첫 연동/같은 계정 병합/다른 계정 서버 전용을 판정 |
+| `saveProfileData()` / `saveSaveData()` | 소유 표시를 남겨 로컬 저장 + 소유자가 현재 계정일 때만 디바운스 서버 업서트 (profiles/saves/rankings) |
 | `fetchServerData()` | 로그인 병합용 profiles/saves/rankings 조회 |
 | `clearSaveData()` | 로컬 + 서버 saves 행 삭제 (프로필·랭킹 유지) |
 | `fetchRankings()` | rankings 테이블 조회 (total_sales 내림차순, `equipped_costume` 포함) |
 | `checkNicknameAvailable()` | `check_nickname_available` RPC 호출 |
 
-검증: `node tools/supabase-test.mjs` (가짜 클라이언트로 매핑·차단·게스트 동작 확인).
+검증: `node tools/supabase-test.mjs` (가짜 클라이언트로 게스트→랭킹→구글
+연동, 서버/게스트 진행도 선택, 실패 시 보존, 계정별 분리, 매핑·차단 확인).
+실제 구글 계정 브라우저 테스트는 재배포 후 별도로 확인해야 합니다.
 실제 프로젝트 rankings 조회와 닉네임 RPC도 publishable key로 응답을 확인했습니다.
 
 ---

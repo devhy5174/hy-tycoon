@@ -2161,8 +2161,11 @@ function clampToBounds(p, prevZ) {
        넘으려 하면 경계에서 막고, 이미 통로로 나가 있는 캐릭터가
        옆으로 벗어나려 하면 통로 너비 안에서 막는다(순간이동 방지). */
     var wasOutside = typeof prevZ === "number" && prevZ > BOUNDS.zMax;
-    if (wasOutside || Math.abs(p.x - ENTRANCE.x) <= 1.1) {
-      p.x = clamp(p.x, ENTRANCE.x - 1.1, ENTRANCE.x + 1.1);
+    /* 통로 폭은 입구 기둥(ENTRANCE.x±1.25, 충돌 반경 합 약 0.5) 사이로
+       좁힌다. 통로가 기둥 간격보다 넓으면 대각선으로 들어오는 직원이
+       통로 경계와 기둥 사이에 끼어 못 들어온다(확장 전 매장에서 발생). */
+    if (wasOutside || Math.abs(p.x - ENTRANCE.x) <= 0.7) {
+      p.x = clamp(p.x, ENTRANCE.x - 0.7, ENTRANCE.x + 0.7);
       p.z = Math.min(p.z, BOUNDS.zMax + 2.35);
     } else {
       p.z = BOUNDS.zMax;
@@ -5155,7 +5158,13 @@ function updateEmployee(emp, dt) {
   var speed =
     3.5 + Math.min(1.2, G.expansion * 0.18) + Math.min(0.8, G.speedLv * 0.08);
   if (emp.state === "enter") {
-    if (moveChar(c, emp.pickupPoint.x, emp.pickupPoint.z, speed, dt, 0.2))
+    /* 입구 밖에서는 먼저 통로 가운데를 따라 매장 안으로 들어온 뒤
+       주방으로 간다. 바로 주방으로 대각선 이동하면 확장 전 매장에서
+       입구 기둥과 통로 경계 사이에 끼어 못 들어오는 경우가 있었다. */
+    var entering = p.z > BOUNDS.zMax - 0.35;
+    var enterX = entering ? ENTRANCE.x : emp.pickupPoint.x;
+    var enterZ = entering ? BOUNDS.zMax - 0.55 : emp.pickupPoint.z;
+    if (moveChar(c, enterX, enterZ, speed, dt, 0.2) && !entering)
       emp.state = "kitchen";
   } else if (emp.state === "kitchen") {
     /* 주방에서 적재 한도까지 쟁반 위에 쌓은 뒤 출발한다 */
@@ -7192,7 +7201,7 @@ function updatePlayer(dt) {
   if (
     p.z >= BOUNDS.zMax - 0.001 &&
     player.vz > 0 &&
-    Math.abs(p.x - ENTRANCE.x) > 1.1
+    Math.abs(p.x - ENTRANCE.x) > 0.7
   )
     player.vz = 0;
   /* 탭 이동이 장애물에 막혀 제자리면 목표를 놓아 계속 밀지 않는다 */
@@ -8641,7 +8650,7 @@ function hideSettingsNickNotice() {
   el.textContent = "";
   el.classList.add("hidden");
 }
-/* 계정 표시: 게스트면 "게스트로 플레이 중" + 연동 버튼,
+/* 계정 표시: 게스트면 구글 메인·이메일 보조 연동 버튼,
    연동되면 이메일 표시 + 로그아웃 버튼. 값은 데이터 계층이 준다. */
 function accountProviderLabel(provider) {
   if (provider === "google") return "구글 연동 완료";
@@ -8651,49 +8660,102 @@ function accountProviderLabel(provider) {
 function syncAccountRow() {
   var account = DataStore.getAccountState();
   var statusEl = document.getElementById("setAccountStatus");
-  var linkBtn = document.getElementById("setEmailLinkBtn");
   var googleBtn = document.getElementById("setGoogleLinkBtn");
+  var emailBtn = document.getElementById("setEmailLinkBtn");
   var startNoticeEl = document.getElementById("startGuestNotice");
-  var startLinkBtn = document.getElementById("startEmailLinkBtn");
   var startGoogleBtn = document.getElementById("startGoogleLinkBtn");
-  if (account.mode === "linked" && account.email) {
+  var startEmailBtn = document.getElementById("startEmailLinkBtn");
+  if (account.mode === "linked") {
     statusEl.textContent =
-      account.email + "\n" + accountProviderLabel(account.provider);
-    linkBtn.textContent = "로그아웃";
-    linkBtn.disabled = false;
-    if (googleBtn) googleBtn.classList.add("hidden");
-    startNoticeEl.textContent = account.email + " 계정으로 연동됐어요.";
-    startLinkBtn.textContent = "연동 완료";
-    startLinkBtn.disabled = true;
-    if (startGoogleBtn) startGoogleBtn.classList.add("hidden");
+      (account.email ? account.email + "\n" : "") +
+      accountProviderLabel(account.provider);
+    googleBtn.textContent = "로그아웃";
+    googleBtn.disabled = false;
+    if (emailBtn) emailBtn.classList.add("hidden");
+    startNoticeEl.textContent = account.email
+      ? account.email + " 계정으로 연동됐어요."
+      : "계정으로 연동됐어요.";
+    if (startGoogleBtn) {
+      var startGoogleLabel = startGoogleBtn.querySelector("span:last-child");
+      if (startGoogleLabel) startGoogleLabel.textContent = "연동 완료";
+      startGoogleBtn.disabled = true;
+    }
+    if (startEmailBtn) startEmailBtn.classList.add("hidden");
+  } else if (account.mode === "anon") {
+    statusEl.textContent =
+      "랭킹에 올라가 있어요\n브라우저 초기화 시 기록이 사라질 수 있어요. 계정 연동을 추천해요.";
+    googleBtn.textContent = "구글로 연동하기";
+    googleBtn.disabled = false;
+    if (emailBtn) {
+      emailBtn.textContent = "이메일로 연동하기";
+      emailBtn.classList.remove("hidden");
+    }
+    startNoticeEl.textContent =
+      "랭킹에 올라가 있어요. 계정 연동 없이는 브라우저 데이터를 초기화하면 기록이 사라질 수 있어요.";
+    if (startGoogleBtn) {
+      var anonGoogleLabel = startGoogleBtn.querySelector("span:last-child");
+      if (anonGoogleLabel) anonGoogleLabel.textContent = "구글로 연동하기";
+      startGoogleBtn.disabled = false;
+    }
+    if (startEmailBtn) startEmailBtn.classList.remove("hidden");
   } else {
     statusEl.textContent =
-      "게스트로 플레이 중\n기록은 이 기기에만 저장돼요";
-    linkBtn.textContent = "이메일 연동하기";
-    linkBtn.disabled = false;
-    if (googleBtn) googleBtn.classList.remove("hidden");
+      "지금은 게스트예요\n연동하지 않으면 이 브라우저에만 저장돼요";
+    googleBtn.textContent = "구글로 연동하기";
+    googleBtn.disabled = false;
+    if (emailBtn) {
+      emailBtn.textContent = "이메일로 연동하기";
+      emailBtn.classList.remove("hidden");
+    }
     startNoticeEl.textContent =
-      "지금은 게스트 모드예요. 기록은 이 기기에만 저장돼요.";
-    startLinkBtn.textContent = "이메일 연동하기";
-    startLinkBtn.disabled = false;
-    if (startGoogleBtn) startGoogleBtn.classList.remove("hidden");
+      "지금은 게스트예요. 랭킹 등록과 다른 기기 이어하기는 연동이 " +
+      "필요하고, 연동하지 않으면 이 브라우저에만 저장돼요.";
+    if (startGoogleBtn) {
+      var guestGoogleLabel = startGoogleBtn.querySelector("span:last-child");
+      if (guestGoogleLabel) guestGoogleLabel.textContent = "구글로 연동하기";
+      startGoogleBtn.disabled = false;
+    }
+    if (startEmailBtn) startEmailBtn.classList.remove("hidden");
   }
   /* 랭킹 팝업 게스트 안내도 같은 기준으로 켜고 끈다 */
   if (typeof syncGuestRankNotice === "function") syncGuestRankNotice();
 }
+/* 로그인 화면으로 이동하거나 인증 메일을 보내기 직전에 현재
+   게스트 기록을 이 브라우저에 확정 저장한다. 자동저장 간격 안에
+   있던 최신 진행분도 연동 병합 대상에 들어가게 하기 위함이다.
+   아직 게임을 시작하지 않았다면 기존 저장분은 건드리지 않고
+   프로필만 저장한다. */
+function preserveLocalRecordBeforeLink() {
+  if (G.started) {
+    saveGame();
+  } else {
+    saveProfile();
+    DataStore.setRankingMeta({ shopsOpened: openedShopCount() });
+  }
+}
 syncAccountRow();
 
 /* ── Supabase 로그인 병합 ──────────────────────────────────
-   로그인하면 서버 기록(profiles/saves/rankings)을 불러와
-   이 기기 기록과 합친다.
-   - 서버에 저장이 없으면 게스트 진행분을 그대로 올린다.
-   - 양쪽 다 있으면 savedAt이 더 최신인 쪽 진행분을 쓴다.
-   - 마스코트 옷·장식 구매 목록은 합치고(union), 자산 단계와
-     누적 기록은 큰 값을 남겨 어느 쪽 기록도 잃지 않는다.
+   로컬 ownerUserId 소유 표시를 먼저 본다.
+   - 게스트/표시 없는 기존 기록: 처음 연동할 때만 서버 기록과
+     병합한다. 서버에 저장이 없거나 비어 있으면 게스트 진행분을
+     그대로 올린다.
+   - 같은 계정 재로그인: 기존 진행도 병합을 유지한다. 양쪽 다
+     있으면 진행도가 확실히 앞선 쪽을 쓰고, 비슷하면 savedAt이
+     더 최신인 쪽을 쓴다(DataStore.planAccountMerge).
+   - 다른 계정 소유 기록: 로컬을 병합·업로드하지 않고 현재
+     계정의 서버 기록만 불러온다. 서버가 비어 있으면 새 게임이다.
+   게스트/같은 계정 병합에서는 마스코트 옷·장식 구매 목록을
+   합치고(union), 자산 단계와 누적 기록은 큰 값을 남긴다.
    병합이 끝나기 전에는 DataStore가 서버 업로드를 막아 두므로
-   로컬 기록이 서버를 먼저 덮어쓰는 일이 없다. */
+   로컬 기록이 서버를 먼저 덮어쓰는 일이 없다. 서버 조회 자체가
+   실패하면 병합을 마친 것으로 치지 않고 업로드를 계속 막은 채
+   잠시 뒤 다시 시도한다(빈 로컬 기록이 서버를 덮는 것 방지). */
 var mergeDoneForUser = null;
 var mergeInFlight = false;
+var mergeRetryTimer = null;
+var pendingMergeAccount = null;
+var mergeFailureNotifiedForUser = null;
 function unionIds(a, b) {
   var out = [];
   (a || []).concat(b || []).forEach(function (id) {
@@ -8711,21 +8773,166 @@ function parseLocalSave() {
     return null;
   }
 }
-async function mergeServerData() {
+/* 계정 소유 프로필만 기본값으로 되돌린다. 음악·효과음·진동·
+   그림자·튜토리얼 같은 기기 설정은 계정 기록이 아니므로 유지한다. */
+function resetAccountProfileState() {
+  profile.nickname = "";
+  profile.bestLevel = 1;
+  profile.totalSales = 0;
+  profile.totalServed = 0;
+  profile.ownerGender = "female";
+  profile.assetTier = -1;
+  profile.ownedCostumes = [];
+  profile.equippedCostume = "";
+  profile.ownedDecorations = [];
+  profile.equippedDecoration = "";
+  profile.nicknameChangedAt = 0;
+  if (typeof nickInput !== "undefined" && nickInput) nickInput.value = "";
+  if (typeof setNickInput !== "undefined" && setNickInput)
+    setNickInput.value = "";
+}
+function refreshAccountPresentation() {
+  if (profile.nickname) nickInput.value = profile.nickname;
+  syncGenderButtons();
+  refreshPlayerAppearance(profile.ownerGender);
+  buildStoreDecoration();
+  setMusicTheme(G.themeId);
+}
+function applyFreshShopState() {
+  SHOPS = { burger: freshShopState(THEMES[0]) };
+  UNLOCKED_SHOPS = { burger: true };
+  restoredFromSave = false;
+  applyShopState(THEMES[0], SHOPS.burger);
+  if (!G.started) {
+    document.getElementById("startBtn").textContent = "가게 열기";
+    document.getElementById("startSub").textContent =
+      "쌓고, 서빙하고, 매장을 끝없이 키워요! 진행 상황은 자동 저장돼요.";
+  }
+  if (G.tables[0]) spawnCustomer(G.tables[0]);
+  if (G.tables[1]) G.tables[1].spawnDelay = 2.5;
+}
+function applyServerShopState(serverSave) {
+  DataStore.saveSaveData(serverSave);
+  var parsed = loadSave();
+  if (!parsed) return false;
+  restoredFromSave = true;
+  SHOPS = parsed.shops;
+  UNLOCKED_SHOPS = parsed.unlockedShops || { burger: true };
+  var startShopId = isThemeUnlocked(themeById(parsed.currentShop))
+    ? parsed.currentShop
+    : "burger";
+  if (!SHOPS[startShopId])
+    SHOPS[startShopId] = freshShopState(themeById(startShopId));
+  applyShopState(themeById(startShopId), SHOPS[startShopId]);
+  if (!G.started) {
+    document.getElementById("startBtn").textContent = "이어서 하기";
+    document.getElementById("startSub").textContent =
+      G.theme.name + " Lv." + G.level + " · 저장된 가게에서 이어서 플레이해요!";
+    spawnCustomer(G.tables[0]);
+    if (G.tables[1]) G.tables[1].spawnDelay = 2.5;
+  }
+  return true;
+}
+/* 다른 계정 소유 로컬 기록은 절대 병합하지 않는다. 활성 로컬을
+   비우고 현재 계정의 서버 프로필·저장만 적용하며, 서버 기록이
+   없거나 깨졌으면 새 게임으로 시작한다. */
+function applyOtherAccountServerData(res, accountId) {
+  if (!DataStore.replaceLocalForAccount(accountId)) return false;
+  resetAccountProfileState();
+  var row = res.profileRow;
+  var rank = res.rankingRow;
+  var serverSave = res.saveData;
+  var serverStats = (serverSave && serverSave.profileStats) || {};
+  profile.totalSales =
+    typeof serverStats.totalSales === "number"
+      ? Math.max(0, Math.floor(serverStats.totalSales))
+      : rank
+        ? Math.max(0, Math.floor(rank.total_sales || 0))
+        : 0;
+  profile.bestLevel =
+    typeof serverStats.bestLevel === "number"
+      ? Math.max(1, Math.floor(serverStats.bestLevel))
+      : rank
+        ? Math.max(1, Math.floor(rank.best_level || 1))
+        : 1;
+  profile.totalServed =
+    typeof serverStats.totalServed === "number"
+      ? Math.max(0, Math.floor(serverStats.totalServed))
+      : 0;
+  if (row) {
+    profile.nickname = row.nickname || "";
+    profile.ownerGender = row.owner_gender === "male" ? "male" : "female";
+    profile.assetTier =
+      typeof row.asset_tier === "number" ? row.asset_tier : -1;
+    profile.ownedCostumes = (row.owned_costumes || []).filter(function (id) {
+      return costumeStyle(id);
+    });
+    profile.ownedDecorations = (row.owned_decorations || []).filter(
+      function (id) { return decorationTheme(id); },
+    );
+    profile.equippedCostume =
+      row.equipped_costume &&
+      profile.ownedCostumes.indexOf(row.equipped_costume) >= 0
+        ? row.equipped_costume
+        : "";
+    profile.equippedDecoration =
+      row.equipped_decoration &&
+      profile.ownedDecorations.indexOf(row.equipped_decoration) >= 0
+        ? row.equipped_decoration
+        : "";
+    if (row.nickname_changed_at) {
+      var changedAt = Date.parse(row.nickname_changed_at);
+      if (isFinite(changedAt)) profile.nicknameChangedAt = changedAt;
+    }
+  }
+  var appliedServer =
+    serverSave &&
+    DataStore.saveProgressScore(serverSave) !== null &&
+    applyServerShopState(serverSave);
+  if (!appliedServer) applyFreshShopState();
+  refreshAccountPresentation();
+  saveProfile();
+  DataStore.setRankingMeta({ shopsOpened: openedShopCount() });
+  DataStore.saveSaveData(collectSaveData());
+  return true;
+}
+/* 명시적 로그아웃 뒤에는 이전 계정 화면 상태를 남기지 않고
+   새 게스트로 시작한다. 계정 기록은 서버에 남아 있다. */
+function resetToFreshGuestState() {
+  resetAccountProfileState();
+  applyFreshShopState();
+  refreshAccountPresentation();
+  saveProfile();
+  if (G.started) saveGame();
+  syncAccountRow();
+}
+async function mergeServerData(acct) {
+  var accountId = acct && acct.userId;
+  if (!accountId) return false;
   var res = await DataStore.fetchServerData();
   if (!res.ok) {
     /* 일시적 연결 문제일 수 있어 한 번만 다시 시도한다 */
     await new Promise(function (r) { setTimeout(r, 2000); });
+    if (DataStore.getAccountState().userId !== accountId) return false;
     res = await DataStore.fetchServerData();
-    if (!res.ok) return; /* 오프라인: 로컬 기록으로 계속 플레이 */
+    if (!res.ok) return false; /* 조회 실패: 병합 미완료로 알린다 */
   }
+  if (
+    DataStore.getAccountState().userId !== accountId ||
+    (res.userId && res.userId !== accountId)
+  )
+    return false;
   var row = res.profileRow;
   var rank = res.rankingRow;
   var serverSave = res.saveData;
   var localSave = parseLocalSave();
-  var serverAt = serverSave && serverSave.savedAt ? serverSave.savedAt : 0;
-  var localAt = localSave && localSave.savedAt ? localSave.savedAt : 0;
-  var useServer = !!serverSave && (!localSave || serverAt > localAt);
+  var plan = DataStore.planAccountMerge(localSave, serverSave, accountId);
+  if (plan.mode === "other-account")
+    return applyOtherAccountServerData(res, accountId);
+  /* 게스트 첫 연동 또는 같은 계정 재로그인만 로컬을 이 계정
+     소유로 확정하고 기존 진행도 병합을 진행한다. */
+  if (!DataStore.claimLocalForAccount(accountId)) return false;
+  var useServer = plan.useServer;
 
   /* 누적 기록: 서버 저장분의 profileStats, 없으면 랭킹 행에서 */
   var serverStats = (serverSave && serverSave.profileStats) || {};
@@ -8783,39 +8990,19 @@ async function mergeServerData() {
     }
   }
 
-  if (useServer) {
-    /* 서버 진행분을 로컬에도 써서 기존 loadSave 검증 경로로 적용 */
-    DataStore.saveSaveData(serverSave);
-    var parsed = loadSave();
-    if (parsed) {
-      restoredFromSave = true;
-      SHOPS = parsed.shops;
-      UNLOCKED_SHOPS = parsed.unlockedShops || { burger: true };
-      var startShopId = isThemeUnlocked(themeById(parsed.currentShop))
-        ? parsed.currentShop
-        : "burger";
-      if (!SHOPS[startShopId])
-        SHOPS[startShopId] = freshShopState(themeById(startShopId));
-      applyShopState(themeById(startShopId), SHOPS[startShopId]);
-      if (!G.started) {
-        document.getElementById("startBtn").textContent = "이어서 하기";
-        document.getElementById("startSub").textContent =
-          G.theme.name + " Lv." + G.level + " · 저장된 가게에서 이어서 플레이해요!";
-        spawnCustomer(G.tables[0]);
-        if (G.tables[1]) G.tables[1].spawnDelay = 2.5;
-      }
-    }
+  if (useServer && !applyServerShopState(serverSave)) {
+    /* 서버 기록이 검증에서 탈락하면 로컬 게스트/같은 계정 기록을
+       되살린다. 위에서 로컬 저장칸을 서버 기록으로 덮어썼기 때문이다. */
+    useServer = false;
+    if (localSave) DataStore.saveSaveData(localSave);
   }
 
   /* 병합 결과를 로컬에 저장하고 화면에 반영한 뒤 서버로 올린다 */
-  if (profile.nickname) nickInput.value = profile.nickname;
-  syncGenderButtons();
-  refreshPlayerAppearance(profile.ownerGender);
-  buildStoreDecoration();
-  setMusicTheme(G.themeId);
+  refreshAccountPresentation();
   saveProfile();
   DataStore.setRankingMeta({ shopsOpened: openedShopCount() });
   if (!useServer) DataStore.saveSaveData(collectSaveData());
+  return true;
 }
 function handleAccountChange(event, acct) {
   syncAccountRow();
@@ -8836,24 +9023,93 @@ function handleAccountChange(event, acct) {
   ) {
     closeGoogleLink();
   }
-  if (acct.mode !== "linked") {
+  if (acct.mode !== "linked" && acct.mode !== "anon") {
     mergeDoneForUser = null;
+    mergeFailureNotifiedForUser = null;
+    if (mergeRetryTimer) {
+      clearTimeout(mergeRetryTimer);
+      mergeRetryTimer = null;
+    }
+    /* 명시적 로그아웃은 DataStore가 활성 로컬을 비우고 소유자를
+       게스트로 바꾼 뒤 알린다. 그 경우에만 화면도 새 게스트로
+       되돌린다. 세션 만료처럼 소유자 표시가 남은 경우에는
+       이전 계정 로컬을 덮지 않는다. */
+    if (event === "SIGNED_OUT" && !DataStore.getLocalOwnerUserId())
+      resetToFreshGuestState();
     return;
   }
-  if (mergeInFlight || mergeDoneForUser === acct.userId) return;
+  if (mergeInFlight) {
+    pendingMergeAccount = acct;
+    return;
+  }
+  if (mergeDoneForUser === acct.userId) {
+    /* 익명 → 연동 계정 업그레이드: 같은 userId지만 mode가 바뀐 경우
+       UI를 갱신하고 연동 완료 토스트를 띄운다. */
+    syncAccountRow();
+    if (event === "SIGNED_IN" && acct.mode === "linked")
+      toast(
+        accountProviderLabel(acct.provider) + "!",
+        "계정 연동 완료! 이제 다른 기기에서도 이어할 수 있어요",
+      );
+    return;
+  }
   mergeInFlight = true;
-  mergeServerData()
-    .catch(function () {})
-    .then(function () {
+  mergeServerData(acct)
+    .catch(function () { return false; })
+    .then(function (merged) {
       mergeInFlight = false;
+      var current = DataStore.getAccountState();
+      var pending = pendingMergeAccount;
+      pendingMergeAccount = null;
+      if (pending && pending.userId !== acct.userId) {
+        handleAccountChange(event, pending);
+        return;
+      }
+      if (!merged) {
+        /* 서버 기록을 못 읽은 상태에서는 업로드를 열지 않는다.
+           빈 로컬 기록이 서버 진행분을 덮는 사고를 막기 위함이며,
+           로컬 플레이는 그대로 이어지고 잠시 뒤 병합을 재시도한다. */
+        if ((current.mode === "linked" || current.mode === "anon") && !mergeRetryTimer) {
+          mergeRetryTimer = setTimeout(function () {
+            mergeRetryTimer = null;
+            handleAccountChange(event, DataStore.getAccountState());
+          }, 15000);
+        }
+        if (
+          (current.mode === "linked" || current.mode === "anon") &&
+          current.userId === acct.userId &&
+          mergeFailureNotifiedForUser !== acct.userId
+        ) {
+          mergeFailureNotifiedForUser = acct.userId;
+          toast(
+            "연동 기록을 확인 중이에요",
+            "서버 기록을 확인하기 전에는 업로드하지 않아요. 지금 기록은 이 브라우저에 그대로 남아 있어요",
+          );
+        }
+        syncAccountRow();
+        return;
+      }
+      if ((current.mode !== "linked" && current.mode !== "anon") || current.userId !== acct.userId) {
+        handleAccountChange(event, current);
+        return;
+      }
       mergeDoneForUser = acct.userId;
+      mergeFailureNotifiedForUser = null;
       DataStore.enableServerSync();
-      DataStore.flushServerSync();
+      DataStore.flushServerSync().then(function () {
+        var rankOverlayEl = document.getElementById("rankOverlay");
+        if (
+          rankOverlayEl &&
+          !rankOverlayEl.classList.contains("hidden") &&
+          typeof renderGlobalRank === "function"
+        )
+          renderGlobalRank();
+      });
       syncAccountRow();
-      if (event === "SIGNED_IN")
+      if (event === "SIGNED_IN" && current.mode === "linked")
         toast(
           accountProviderLabel(acct.provider) + "!",
-          "기록이 계정에 저장돼요. 다른 기기에서도 이어서 플레이할 수 있어요",
+          "더 진행된 기록을 계정에 올렸어요. 랭킹과 다른 기기 이어하기에 반영돼요",
         );
     });
 }
@@ -9067,16 +9323,7 @@ function closeEmailLink() {
 }
 document
   .getElementById("setEmailLinkBtn")
-  .addEventListener("click", function () {
-    if (DataStore.getAccountState().mode === "linked") {
-      DataStore.signOut().then(function () {
-        syncAccountRow();
-        toast("로그아웃했어요", "기록은 계정에 남아 있어요. 다시 연동하면 이어져요");
-      });
-    } else {
-      openEmailLink();
-    }
-  });
+  .addEventListener("click", openEmailLink);
 document
   .getElementById("startEmailLinkBtn")
   .addEventListener("click", openEmailLink);
@@ -9117,14 +9364,14 @@ function emailLinkSendErrorMessage(res) {
   if (res && res.reason === "offline")
     return (
       "연결이 안 돼요. 인터넷 연결을 확인하고 다시 시도해 주세요. " +
-      "지금은 게스트로 플레이하시면 기록이 이 기기에 저장돼요."
+      "게스트 기록은 이 브라우저에 그대로 남아 있어요."
     );
   if (res && res.reason === "rate-limit")
     return (
       "인증 메일을 너무 자주 요청했어요. 이미 받은 메일이 있으면 " +
-      "메일 속 링크를 눌러 주시고, 없으면 잠시 기다렸다가 다시 보내주세요."
+      "지금 플레이 중인 같은 브라우저에서 메일 속 링크를 열어 주세요."
     );
-  return "메일 발송에 실패했어요. 이메일 주소를 확인하거나 잠시 뒤 다시 시도해 주세요.";
+  return "메일 발송에 실패했어요. 게스트 기록은 그대로예요. 이메일 주소를 확인하거나 잠시 뒤 다시 시도해 주세요.";
 }
 emailLinkSendBtn.addEventListener("click", function () {
   if (emailLinkSending || emailLinkSendBtn.disabled) return;
@@ -9140,6 +9387,7 @@ emailLinkSendBtn.addEventListener("click", function () {
     );
     return;
   }
+  preserveLocalRecordBeforeLink();
   emailLinkSending = true;
   showEmailLinkNotice("인증 메일을 보내고 있어요...", "");
   syncEmailLinkSend();
@@ -9149,8 +9397,9 @@ emailLinkSendBtn.addEventListener("click", function () {
       if (res && res.ok) {
         showEmailLinkNotice(
           email +
-            "로 인증 메일을 보냈어요. 메일 속 링크를 눌러 연동을 마쳐주세요. " +
-            "메일이 안 보이면 스팸함도 확인해 주세요.",
+            "로 인증 메일을 보냈어요. 지금 게스트 기록을 이어받으려면 " +
+            "메일 속 링크를 지금 플레이 중인 같은 브라우저에서 열어 주세요. " +
+            "다른 브라우저나 새 창에서 열면 기록이 이어지지 않을 수 있어요.",
           "success",
         );
         playSound("pop");
@@ -9170,10 +9419,10 @@ emailLinkSendBtn.addEventListener("click", function () {
       syncEmailLinkSend();
     });
 });
-/* 구글 연동 팝업: 이메일 연동 버튼 옆 동그란 G 버튼으로 연다.
-   방침·약관 동의 후 구글 로그인 화면으로 이동하고, 끝나면 게임
-   주소로 돌아와 기존 로그인 병합 흐름을 탄다. 이메일 연동
-   사용자의 세션은 그대로 유지된다. */
+/* 구글 연동 팝업: 게스트 연동 유도의 메인 버튼으로 연다.
+   방침·약관 동의 후 현재 기록을 저장하고 구글 로그인 화면으로
+   이동하며, 끝나면 게임 주소로 돌아와 기존 로그인 병합 흐름을
+   탄다. 이메일 연동 사용자의 세션은 그대로 유지된다. */
 var googleLinkOverlay = document.getElementById("googleLinkOverlay");
 var googleLinkAgree = document.getElementById("googleLinkAgree");
 var googleLinkStartBtn = document.getElementById("googleLinkStart");
@@ -9215,7 +9464,23 @@ function closeGoogleLink() {
 }
 document
   .getElementById("setGoogleLinkBtn")
-  .addEventListener("click", openGoogleLink);
+  .addEventListener("click", function () {
+    if (DataStore.getAccountState().mode !== "linked") {
+      openGoogleLink();
+      return;
+    }
+    preserveLocalRecordBeforeLink();
+    DataStore.signOut().then(function (res) {
+      syncAccountRow();
+      if (res && res.ok)
+        toast(
+          "로그아웃했어요",
+          "기록은 계정에 남아 있어요. 이 브라우저는 새 게스트로 시작해요",
+        );
+      else
+        toast("로그아웃하지 못했어요", "연결을 확인하고 다시 시도해 주세요");
+    });
+  });
 document
   .getElementById("startGoogleLinkBtn")
   .addEventListener("click", openGoogleLink);
@@ -9251,13 +9516,13 @@ function googleLinkErrorMessage(res) {
   if (res && res.reason === "offline")
     return (
       "연결이 안 돼요. 인터넷 연결을 확인하고 다시 시도해 주세요. " +
-      "지금은 게스트로 플레이하시면 기록이 이 기기에 저장돼요."
+      "게스트 기록은 이 브라우저에 그대로 남아 있어요."
     );
   if (res && res.reason === "provider-disabled")
-    return "구글 연동이 아직 준비 중이에요. 이메일 연동으로 먼저 이어주세요.";
+    return "구글 연동이 아직 준비 중이에요. 게스트 기록은 그대로예요. 잠시 뒤 다시 시도해 주세요.";
   if (res && res.reason === "cancelled")
-    return "구글 연동을 취소했어요. 다시 시도하거나 이메일 연동을 이용해 주세요.";
-  return "구글 연동을 시작하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+    return "구글 연동을 취소했어요. 게스트 기록은 그대로예요. 필요하면 다시 연동해 주세요.";
+  return "구글 연동을 시작하지 못했어요. 게스트 기록은 그대로예요. 잠시 뒤 다시 시도해 주세요.";
 }
 googleLinkStartBtn.addEventListener("click", function () {
   if (googleLinkStarting) return;
@@ -9268,8 +9533,9 @@ googleLinkStartBtn.addEventListener("click", function () {
     );
     return;
   }
+  preserveLocalRecordBeforeLink();
   googleLinkStarting = true;
-  showGoogleLinkNotice("구글 로그인 화면으로 이동해요...", "");
+  showGoogleLinkNotice("현재 기록을 저장했어요. 구글 로그인 화면으로 이동해요...", "");
   syncGoogleLinkStart();
   DataStore.signInWithGoogle()
     .then(function (res) {
@@ -9308,9 +9574,7 @@ googleLinkStartBtn.addEventListener("click", function () {
     setTimeout(function () {
       toast(
         cancelled ? "구글 연동을 취소했어요" : "구글 연동에 실패했어요",
-        cancelled
-          ? "게스트 기록은 그대로예요. 필요하면 다시 연동해 주세요"
-          : "잠시 뒤 다시 시도하거나 이메일 연동을 이용해 주세요",
+        "게스트 기록은 이 브라우저에 그대로 남아 있어요. 필요하면 다시 연동해 주세요",
       );
     }, 700);
   } catch (e) {}
@@ -9447,10 +9711,22 @@ var intro = {
   textEl: document.getElementById("introText"),
   textValueEl: document.getElementById("introTextValue"),
   lastText: "",
+  readyShown: false,
+  fontReady: !(document.fonts && document.fonts.load),
   sizedW: 0,
   sizedH: 0,
 };
 if (intro.active) {
+  /* 인트로 글씨는 페이퍼로지가 준비된 뒤에 보여줘 폰트 교체로
+     너비·자리가 흔들리지 않게 한다(늦으면 updateIntro에서 상한 적용). */
+  if (!intro.fontReady) {
+    document.fonts
+      .load('800 22px "Paperlogy"', "가게 들어가는 중...")
+      .then(
+        function () { intro.fontReady = true; },
+        function () { intro.fontReady = true; },
+      );
+  }
   /* 초기화는 이 모듈 실행으로 끝났고, 남은 로딩은 세션 확인이다.
      연결이 안 돼도 게스트 상태로 resolve되어 플레이를 막지 않는다. */
   if (accountInitPromise && accountInitPromise.then) {
@@ -9604,6 +9880,15 @@ function updateIntro(dt) {
       b.holder.scale.set(st.scaleXZ, st.scaleY, st.scaleXZ);
     }
     intro.renderer.render(intro.scene, intro.camera);
+  }
+  /* 글씨는 캐릭터 첫 프레임(발 위치 top까지 맞춘 뒤 렌더 완료,
+     또는 WebGL 불가 시 타이핑 첫 글자)과 페이퍼로지 폰트가
+     준비된 뒤에만 보여준다. 폰트가 늦으면 0.8초까지만 기다린다.
+     그전에는 index.html 인라인 CSS가 하얀 인트로 배경만 깔고
+     글씨를 숨긴다(자리 잡기 전 노출·FOUC 방지). */
+  if (!intro.readyShown && (intro.fontReady || intro.elapsed >= 0.8)) {
+    intro.readyShown = true;
+    introOverlay.classList.add("intro-ready");
   }
   if (introShouldFinish(intro.elapsed, intro.loadingDone, intro.skipped))
     finishIntro();
@@ -10723,15 +11008,26 @@ function _grankRowHtml(rank, entry) {
 }
 var currentRankList = [];
 var rankRenderSeq = 0;
-/* 게스트 안내: 게스트 기록은 서버 동기화가 없어 전체 랭킹에
-   저장되지 않는다. 연동 완료 상태면 안내를 숨긴다. */
+/* 게스트/익명 안내: 연동 완료면 숨기고, 익명이면 "브라우저 초기화 시
+   기록 사라질 수 있다"는 안내로 바꾼다. */
 function syncGuestRankNotice() {
   var notice = document.getElementById("grankGuestNotice");
   if (!notice) return;
-  notice.classList.toggle(
-    "hidden",
-    DataStore.getAccountState().mode === "linked"
-  );
+  var mode = DataStore.getAccountState().mode;
+  notice.classList.toggle("hidden", mode === "linked");
+  var msgEl = notice.querySelector("strong");
+  var descEl = notice.querySelector("span");
+  if (mode === "anon") {
+    if (msgEl) msgEl.textContent = "랭킹에 올라가 있어요";
+    if (descEl)
+      descEl.textContent =
+        "계정 연동 없이는 브라우저 데이터를 초기화하거나 다른 기기를 쓰면 기록이 사라질 수 있어요. 연동하면 어디서든 이어할 수 있어요.";
+  } else {
+    if (msgEl) msgEl.textContent = "지금은 게스트예요";
+    if (descEl)
+      descEl.textContent =
+        "랭킹 등록과 다른 기기 이어하기는 연동이 필요해요. 연동하지 않으면 기록은 이 브라우저에만 저장되고, 지금 보이는 내 순위는 미리 본 순위예요.";
+  }
 }
 async function renderGlobalRank() {
   syncGuestRankNotice();
@@ -10747,8 +11043,9 @@ async function renderGlobalRank() {
   document.getElementById("grankMyRow").innerHTML =
     _grankRowHtml("–", myEntry);
   currentRankList = [myEntry];
-  /* 연동 상태면 내 최신 기록을 먼저 올리고 조회한다 */
-  if (DataStore.getAccountState().mode === "linked") {
+  /* 연동 또는 익명 상태면 내 최신 기록을 먼저 올리고 조회한다 */
+  var acctMode = DataStore.getAccountState().mode;
+  if (acctMode === "linked" || acctMode === "anon") {
     saveProfile();
     DataStore.setRankingMeta({ shopsOpened: openedShopCount() });
     await DataStore.flushServerSync();
@@ -10857,10 +11154,13 @@ function closeRank() {
 document.getElementById("rankBtn").addEventListener("click", openRank);
 document.getElementById("rankClose").addEventListener("click", closeRank);
 document.getElementById("rankDone").addEventListener("click", closeRank);
-/* 게스트 안내의 연동 버튼: 기존 이메일 연동 팝업을 랭킹 위에 연다
-   (닫으면 랭킹으로 돌아온다). */
+/* 게스트 안내의 연동 버튼: 구글을 메인으로 두고, 이메일은
+   보조로 둔다. 둘 다 랭킹 위에 연동 팝업을 연다. */
 document
-  .getElementById("grankLinkBtn")
+  .getElementById("grankGoogleLinkBtn")
+  .addEventListener("click", openGoogleLink);
+document
+  .getElementById("grankEmailLinkBtn")
   .addEventListener("click", openEmailLink);
 rankOverlay.addEventListener("click", function (e) {
   if (e.target === rankOverlay) closeRank();

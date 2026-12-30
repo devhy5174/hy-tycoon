@@ -11,8 +11,9 @@
    - 계정 연동 후: 프로필·게임 저장·랭킹 기록을
      Supabase(profiles / saves / rankings 테이블)에 주기적으로
      업서트하고, 로그인 시 서버 기록을 불러와 이어받는다.
-     연동 방식은 두 가지다: 이메일 매직 링크(인증 메일 속 링크를
-     눌러 게임으로 돌아오는 방식)와 구글 계정(OAuth).
+     게스트 연동 유도는 구글 계정(OAuth)을 메인으로 둔다.
+     이메일 매직 링크는 보조 경로이며, 게스트 기록을 이어받으려면
+     지금 플레이 중인 같은 브라우저에서 링크를 열어야 한다.
      어느 쪽으로 로그인해도 세션·병합·동기화 흐름은 같다.
    - 전체 랭킹은 rankings 테이블 조회(게스트도 읽기 가능),
      닉네임 중복 검사는 check_nickname_available RPC를 쓴다.
@@ -28,6 +29,11 @@
    - 로그인 직후에는 game.js가 서버 기록 병합을 마칠 때까지
      enableServerSync()를 부르지 않으므로, 병합 전에 로컬
      기록이 서버를 덮어쓰는 일이 없다.
+   - 로컬 프로필·게임 저장에는 ownerUserId 소유 표시를 남긴다.
+     표시가 없는 기존 기록은 게스트 기록으로 취급해 처음 연동할
+     때만 병합한다. 다른 계정 소유 기록은 새 계정에 병합·업로드
+     하지 않고, game.js가 그 계정의 서버 기록만 불러온다.
+     같은 계정 재로그인만 기존 진행도 병합 규칙을 쓴다.
    ============================================================ */
 
 import { SUPABASE_CONFIG, isSupabaseConfigured } from "./supabase-config.js";
@@ -84,6 +90,48 @@ function cloneJSON(value) {
     return JSON.parse(JSON.stringify(value));
   } catch (e) {
     return null;
+  }
+}
+
+/* ── 로컬 기록 소유자 ─────────────────────────────────────
+   프로필과 게임 저장 JSON 양쪽에 ownerUserId를 남긴다.
+   - null/표시 없음: 게스트 기록 (기존 기록도 여기에 해당)
+   - 계정 id: 그 계정 소유 기록
+   - 서로 다른 id가 섞여 있으면 충돌로 보고 어떤 계정에도
+     병합·업로드하지 않는다. 서버 기록으로 교체한 뒤에야
+     새 소유자로 바뀐다. */
+var OWNER_CONFLICT = "__owner_conflict__";
+var localOwnerUserId = null;
+var localOwnerInitialized = false;
+function ownerMarker(data) {
+  if (!data || typeof data !== "object") return null;
+  return typeof data.ownerUserId === "string" && data.ownerUserId
+    ? data.ownerUserId
+    : null;
+}
+function readLocalOwnerUserId() {
+  var profileOwner = ownerMarker(readJSON(PROFILE_KEY));
+  var saveOwner = ownerMarker(readJSON(SAVE_KEY));
+  if (profileOwner && saveOwner && profileOwner !== saveOwner)
+    return OWNER_CONFLICT;
+  return profileOwner || saveOwner || null;
+}
+function ensureLocalOwnerInitialized() {
+  if (!localOwnerInitialized) {
+    localOwnerUserId = readLocalOwnerUserId();
+    localOwnerInitialized = true;
+  }
+  return localOwnerUserId;
+}
+function stampLocalOwner(data) {
+  ensureLocalOwnerInitialized();
+  if (data && typeof data === "object") data.ownerUserId = localOwnerUserId;
+  return data;
+}
+function clearSyncTimer() {
+  if (typeof syncTimer !== "undefined" && syncTimer) {
+    clearTimeout(syncTimer);
+    syncTimer = null;
   }
 }
 
@@ -312,21 +360,24 @@ function sessionProvider(user) {
 }
 function applySession(session) {
   var user = session && session.user;
+  var isAnon = user && (user.is_anonymous === true || (!user.email && (!user.identities || !user.identities.length)));
   var next = user
     ? {
-        mode: "linked",
+        mode: isAnon ? "anon" : "linked",
         email: user.email || null,
         userId: user.id,
-        provider: sessionProvider(user),
+        provider: isAnon ? null : sessionProvider(user),
       }
     : { mode: "guest", email: null, userId: null, provider: null };
   var changed =
     next.mode !== account.mode || next.userId !== account.userId;
   account = next;
-  if (changed && next.mode === "linked") {
-    /* 병합이 끝날 때까지 서버 업로드를 막는다 (game.js가
-       mergeServerData 뒤 enableServerSync()를 부른다) */
+  if (changed) {
+    /* 계정이 바뀌거나 로그아웃하면 이전 계정용 예약 업로드를
+       취소한다. 새 계정은 병합이 끝나 소유자가 일치할 때까지
+       업로드가 열리지 않는다. */
     syncEnabled = false;
+    clearSyncTimer();
   }
   return changed;
 }
@@ -387,8 +438,16 @@ var syncInFlight = false;
 var syncDirty = false;
 var lastNicknameConflict = "";
 
+function canSyncToCurrentAccount() {
+  ensureLocalOwnerInitialized();
+  return (
+    (account.mode === "linked" || account.mode === "anon") &&
+    !!account.userId &&
+    localOwnerUserId === account.userId
+  );
+}
 function scheduleServerSync() {
-  if (account.mode !== "linked" || !syncEnabled) {
+  if (!canSyncToCurrentAccount() || !syncEnabled) {
     syncDirty = true;
     return;
   }
@@ -399,10 +458,10 @@ function scheduleServerSync() {
     flushServerSync();
   }, SYNC_DELAY_MS);
 }
-function profileRow(profile) {
+function profileRow(profile, userId, email) {
   return {
-    id: account.userId,
-    email: account.email,
+    id: userId,
+    email: email,
     nickname: profile.nickname ? profile.nickname : null,
     owner_gender:
       profile.ownerGender === "male" ? "male" : "female",
@@ -421,9 +480,9 @@ function profileRow(profile) {
       : null,
   };
 }
-function rankingRow(profile) {
+function rankingRow(profile, userId) {
   return {
-    user_id: account.userId,
+    user_id: userId,
     nickname: profile.nickname,
     total_sales: Math.max(0, Math.floor(profile.totalSales || 0)),
     best_level: Math.max(1, Math.floor(profile.bestLevel || 1)),
@@ -436,19 +495,36 @@ function rankingRow(profile) {
 }
 async function runServerSync() {
   var sb = getClient();
-  if (!sb || account.mode !== "linked" || !syncEnabled) return false;
+  if (!sb || !canSyncToCurrentAccount() || !syncEnabled) return false;
   if (!lastProfile && !lastSaveData) return true;
+  /* 업로드 도중 계정이 바뀌어도 이전 계정 기록이 새 계정으로
+     가지 않게 시작 시점의 계정을 고정하고 단계마다 확인한다. */
+  var syncUserId = account.userId;
+  var syncEmail = account.email;
+  function stillSameAccount() {
+    return (
+      (account.mode === "linked" || account.mode === "anon") &&
+      account.userId === syncUserId &&
+      localOwnerUserId === syncUserId
+    );
+  }
   var profile = cloneJSON(lastProfile);
   var saveData = cloneJSON(lastSaveData);
+  if (profile) profile.ownerUserId = syncUserId;
+  if (saveData) saveData.ownerUserId = syncUserId;
   try {
     if (saveData) {
+      if (!stillSameAccount()) return "retry";
       var saveRes = await sb
         .from("saves")
-        .upsert({ user_id: account.userId, save_data: saveData });
+        .upsert({ user_id: syncUserId, save_data: saveData });
       if (saveRes.error) throw saveRes.error;
     }
     if (profile) {
-      var profRes = await sb.from("profiles").upsert(profileRow(profile));
+      if (!stillSameAccount()) return "retry";
+      var profRes = await sb
+        .from("profiles")
+        .upsert(profileRow(profile, syncUserId, syncEmail));
       if (profRes.error) {
         /* 닉네임 unique 충돌: 다른 사장님이 쓰는 이름이면
            프로필/랭킹만 건너뛰고 게임 저장은 이미 끝난 상태다. */
@@ -462,7 +538,10 @@ async function runServerSync() {
         return false;
       }
       if (profile.nickname) {
-        var rankRes = await sb.from("rankings").upsert(rankingRow(profile));
+        if (!stillSameAccount()) return "retry";
+        var rankRes = await sb
+          .from("rankings")
+          .upsert(rankingRow(profile, syncUserId));
         if (rankRes.error) throw rankRes.error;
       }
     }
@@ -483,6 +562,14 @@ function flushServerSync() {
   return runServerSync()
     .then(function (ok) {
       syncInFlight = false;
+      if (ok === "retry") {
+        /* 계정 전환으로 중단된 업로드 뒤에 새 계정 기록이
+           쌓였으면 그 기록만 다시 올린다. */
+        syncDirty = true;
+        if (canSyncToCurrentAccount() && syncEnabled)
+          return flushServerSync();
+        return false;
+      }
       if (!ok) syncDirty = true; /* 실패분은 다음 기회에 재시도 */
       else if (syncDirty) return flushServerSync();
       return ok;
@@ -550,16 +637,227 @@ function authRedirectTo() {
   return SUPABASE_CONFIG.redirectUrl;
 }
 
+/* ── 로그인 병합 판정 ──────────────────────────────────────
+   savedAt(저장 시각)만 비교하면 위험하다. 게스트로 오래 플레이한
+   기기보다, 다른 브라우저/기기에서 같은 계정으로 먼저 로그인해
+   만들어진 "새 게임" 서버 기록의 savedAt이 더 최신일 수 있고,
+   그 경우 게스트 진행분이 빈 기록에 덮여 사라진다.
+   그래서 진행도 점수를 먼저 비교한다.
+   - 한쪽 진행도가 확실히 앞서면 시각과 무관하게 그쪽을 쓴다.
+   - 진행도가 비슷하면(같은 계정을 다른 기기에서 이어 플레이한
+     경우 등) savedAt이 최신인 쪽을 쓴다.
+   - 비어 있거나 깨진 서버 기록(shops 없음 등)은 진행분으로
+     치지 않는다.
+   점수는 되돌아가지 않는 성장 요소(레벨·메뉴·확장·직원·테이블·
+   업그레이드·연 지점 수) 위주로 매기고, 돈은 써서 줄어들 수
+   있어 로그 스케일로 작게만 반영한다. */
+function finiteNum(v) {
+  return typeof v === "number" && isFinite(v) ? v : null;
+}
+function shopProgressScore(state) {
+  if (!state || typeof state !== "object") return null;
+  var money = finiteNum(state.money);
+  var level = finiteNum(state.level);
+  var menuTier = finiteNum(state.menuTier);
+  var expansion = finiteNum(state.expansion);
+  var capLv = finiteNum(state.capLv);
+  var speedLv = finiteNum(state.speedLv);
+  var employees = finiteNum(state.employees);
+  if (
+    money === null || level === null || menuTier === null ||
+    expansion === null || capLv === null || speedLv === null ||
+    employees === null
+  )
+    return null; /* game.js normalizeShopState와 같은 필수 필드 기준 */
+  var tables = finiteNum(state.unlockedCount);
+  return (
+    Math.max(0, level - 1) * 10 +
+    Math.max(0, menuTier) * 40 +
+    Math.max(0, expansion) * 60 +
+    Math.max(0, employees) * 30 +
+    Math.max(0, (tables === null ? 2 : tables) - 2) * 20 +
+    Math.max(0, capLv) * 15 +
+    Math.max(0, speedLv) * 15 +
+    Math.log10(Math.max(0, money) + 1) * 5
+  );
+}
+function saveProgressScore(save) {
+  if (!save || typeof save !== "object") return null;
+  var score = null;
+  if (save.shops && typeof save.shops === "object") {
+    Object.keys(save.shops).forEach(function (id) {
+      var s = shopProgressScore(save.shops[id]);
+      if (s !== null) score = (score === null ? 0 : score) + s;
+    });
+    if (score !== null && save.unlockedShops &&
+        typeof save.unlockedShops === "object") {
+      var opened = Object.keys(save.unlockedShops).filter(function (id) {
+        return !!save.unlockedShops[id];
+      }).length;
+      score += Math.max(0, opened - 1) * 200;
+    }
+  } else {
+    /* v1~v3 옛 저장분: 가게 상태가 최상위에 있다 */
+    score = shopProgressScore(save);
+  }
+  if (score === null) return null;
+  var stats = save.profileStats;
+  if (stats && typeof stats === "object") {
+    var best = finiteNum(stats.bestLevel);
+    var sales = finiteNum(stats.totalSales);
+    if (best !== null) score += Math.max(0, best - 1) * 5;
+    if (sales !== null) score += Math.log10(Math.max(0, sales) + 1) * 10;
+  }
+  return score;
+}
+function chooseMergeSave(localSave, serverSave) {
+  var localScore = saveProgressScore(localSave);
+  var serverScore = saveProgressScore(serverSave);
+  var result = {
+    useServer: false,
+    reason: "local",
+    localScore: localScore,
+    serverScore: serverScore,
+  };
+  if (serverScore === null) {
+    result.reason = localScore === null ? "both-empty" : "server-empty";
+    return result;
+  }
+  if (localScore === null) {
+    result.useServer = true;
+    result.reason = "local-empty";
+    return result;
+  }
+  /* 진행도가 확실히 앞선 쪽 우선: 빈/새 기록이 최신이라는
+     이유만으로 많이 플레이한 기록을 덮지 못하게 한다. */
+  if (localScore >= serverScore + Math.max(80, serverScore * 0.35)) {
+    result.reason = "local-progress-ahead";
+    return result;
+  }
+  if (serverScore >= localScore + Math.max(80, localScore * 0.35)) {
+    result.useServer = true;
+    result.reason = "server-progress-ahead";
+    return result;
+  }
+  var serverAt = finiteNum(serverSave.savedAt) || 0;
+  var localAt = finiteNum(localSave.savedAt) || 0;
+  result.useServer = serverAt > localAt;
+  result.reason = result.useServer ? "server-newer" : "local-newer";
+  return result;
+}
+
+/* 계정 소유자까지 포함한 로그인 처리 계획.
+   - guest-first: 표시 없는/게스트 기록이라 처음 연동 때만 병합
+   - same-account: 같은 계정 재로그인이라 기존 진행도 병합
+   - other-account: 다른 계정(또는 소유자 충돌) 기록이라 로컬을
+     병합·업로드하지 않고 서버 기록만 쓰며, 서버가 비어 있으면
+     새 게임으로 시작한다. */
+function planAccountMerge(localSave, serverSave, accountUserId) {
+  ensureLocalOwnerInitialized();
+  var targetUserId =
+    typeof accountUserId === "string" && accountUserId
+      ? accountUserId
+      : account.userId;
+  var mode =
+    !localOwnerUserId
+      ? "guest-first"
+      : localOwnerUserId === targetUserId
+        ? "same-account"
+        : "other-account";
+  if (mode === "other-account") {
+    var serverScore = saveProgressScore(serverSave);
+    return {
+      mode: mode,
+      localOwnerUserId: localOwnerUserId,
+      accountUserId: targetUserId,
+      mergeLocal: false,
+      allowLocalUpload: false,
+      useServer: serverScore !== null,
+      useFresh: serverScore === null,
+      reason: serverScore === null ? "other-account-fresh" : "other-account-server",
+      localScore: saveProgressScore(localSave),
+      serverScore: serverScore,
+    };
+  }
+  var choice = chooseMergeSave(localSave, serverSave);
+  return {
+    mode: mode,
+    localOwnerUserId: localOwnerUserId,
+    accountUserId: targetUserId,
+    mergeLocal: true,
+    allowLocalUpload: true,
+    useServer: choice.useServer,
+    useFresh: false,
+    reason: choice.reason,
+    localScore: choice.localScore,
+    serverScore: choice.serverScore,
+  };
+}
+function stampStoredLocalOwner() {
+  [PROFILE_KEY, SAVE_KEY].forEach(function (key) {
+    var data = readJSON(key);
+    if (data) {
+      data.ownerUserId = localOwnerUserId;
+      writeRaw(key, JSON.stringify(data));
+    }
+  });
+  if (lastProfile) lastProfile.ownerUserId = localOwnerUserId;
+  if (lastSaveData) lastSaveData.ownerUserId = localOwnerUserId;
+}
+function claimLocalForAccount(userId) {
+  ensureLocalOwnerInitialized();
+  if (!userId) return false;
+  if (localOwnerUserId && localOwnerUserId !== userId) return false;
+  localOwnerUserId = userId;
+  localOwnerInitialized = true;
+  stampStoredLocalOwner();
+  return true;
+}
+function replaceLocalForAccount(userId) {
+  if (!userId) return false;
+  removeRaw(PROFILE_KEY);
+  removeRaw(SAVE_KEY);
+  lastProfile = null;
+  lastSaveData = null;
+  localOwnerUserId = userId;
+  localOwnerInitialized = true;
+  syncEnabled = false;
+  syncDirty = false;
+  clearSyncTimer();
+  return true;
+}
+function resetLocalToGuest() {
+  removeRaw(PROFILE_KEY);
+  removeRaw(SAVE_KEY);
+  lastProfile = null;
+  lastSaveData = null;
+  localOwnerUserId = null;
+  localOwnerInitialized = true;
+  syncEnabled = false;
+  syncDirty = false;
+  clearSyncTimer();
+}
+
 export var DataStore = {
   normalizeNickname: normalizeNickname,
   validateNicknameFormat: validateNicknameFormat,
   suggestNickname: suggestNickname,
+  saveProgressScore: saveProgressScore,
+  chooseMergeSave: chooseMergeSave,
+  planAccountMerge: planAccountMerge,
+  getLocalOwnerUserId: function () {
+    return ensureLocalOwnerInitialized();
+  },
+  claimLocalForAccount: claimLocalForAccount,
+  replaceLocalForAccount: replaceLocalForAccount,
+  resetLocalToGuest: resetLocalToGuest,
 
   /* 앱 시작 시 한 번 부른다. 저장된 세션을 복원하고 이후
      로그인/로그아웃 변화를 onAccountChange(event, account)로 알린다.
      event: "INITIAL" | "SIGNED_IN" | "SIGNED_OUT" | 기타 Auth 이벤트.
      연결이 안 되면 게스트 상태로 resolve되어 플레이를 막지 않는다. */
   init: function (onAccountChange, onSyncError) {
+    ensureLocalOwnerInitialized();
     accountListener = onAccountChange || null;
     syncErrorListener = onSyncError || null;
     if (initPromise) return initPromise;
@@ -577,10 +875,30 @@ export var DataStore = {
     initPromise = sb.auth
       .getSession()
       .then(function (res) {
-        applySession(res && res.data ? res.data.session : null);
-        cleanAuthHash();
-        notifyAccount("INITIAL");
-        return DataStore.getAccountState();
+        var session = res && res.data ? res.data.session : null;
+        if (session) {
+          applySession(session);
+          cleanAuthHash();
+          notifyAccount("INITIAL");
+          return DataStore.getAccountState();
+        }
+        /* 세션이 없으면 익명 로그인으로 게스트에게도 user_id를 부여한다.
+           이렇게 하면 rankings 테이블에 바로 기록을 올릴 수 있다.
+           실패해도 게스트 모드로 계속 플레이할 수 있다. */
+        return sb.auth.signInAnonymously()
+          .then(function (anonRes) {
+            var anonSession = anonRes && anonRes.data ? anonRes.data.session : null;
+            applySession(anonSession);
+            cleanAuthHash();
+            notifyAccount("INITIAL");
+            return DataStore.getAccountState();
+          })
+          .catch(function () {
+            applySession(null);
+            cleanAuthHash();
+            notifyAccount("INITIAL");
+            return DataStore.getAccountState();
+          });
       })
       .catch(function () {
         notifyAccount("INITIAL");
@@ -598,11 +916,10 @@ export var DataStore = {
     };
   },
 
-  /* 이메일 연동: 매직 링크가 담긴 인증 메일 발송.
-     Supabase 이메일 템플릿에 {{ .ConfirmationURL }} 링크가 있어야
-     하며, 링크를 누르면 emailRedirectTo 주소로 돌아와
-     detectSessionInUrl이 세션을 잡고 기존 로그인 병합 흐름이
-     이어진다. */
+  /* 이메일 연동(보조): 매직 링크가 담긴 인증 메일 발송.
+     이미 이메일로 연동한 사용자의 로그인 경로는 유지한다.
+     게스트 기록은 같은 브라우저에서 링크를 열 때만 병합 대상이
+     되며, 발송 실패 시 로컬 게스트 기록은 건드리지 않는다. */
   requestEmailLink: function (email) {
     var sb = getClient();
     if (!sb) return Promise.resolve({ ok: false, reason: "offline" });
@@ -621,9 +938,11 @@ export var DataStore = {
       });
   },
 
-  /* 구글 계정 연동: 구글 로그인 화면으로 이동했다가 게임 주소로
-     돌아온다. 성공하면 detectSessionInUrl이 세션을 잡고 기존
+  /* 구글 계정 연동(메인): game.js가 호출 직전에 현재 게스트
+     기록을 로컬에 확정 저장한다. 구글 로그인 화면으로 이동했다가
+     게임 주소로 돌아오면 detectSessionInUrl이 세션을 잡고 기존
      로그인 병합 흐름(onAccountChange("SIGNED_IN"))이 이어진다.
+     시작 실패·취소 시 로컬 게스트 기록은 건드리지 않는다.
      이메일로 연동해 둔 기존 사용자는 세션이 그대로 유지되며,
      같은 이메일의 구글 계정으로 로그인하면 Supabase가 같은
      사용자로 이어준다(자동 연결은 대시보드 설정에 따름).
@@ -651,19 +970,33 @@ export var DataStore = {
       });
   },
 
-  signOut: function () {
+  /* 명시적 로그아웃: 먼저 현재 계정 기록을 서버에 올릴 기회를
+     주고, 로그아웃이 성공하면 이 기기의 활성 기록을 비워 새
+     게스트로 분리한다. 계정 기록 자체는 서버에 남아 다시
+     연동하면 불러온다. game.js는 SIGNED_OUT을 받아 화면 상태도
+     새 게스트로 되돌린다. */
+  signOut: async function () {
     var sb = getClient();
-    if (!sb) return Promise.resolve({ ok: true });
-    return sb.auth
-      .signOut()
-      .then(function () {
-        applySession(null);
-        notifyAccount("SIGNED_OUT");
-        return { ok: true };
-      })
-      .catch(function () {
-        return { ok: false, reason: "offline" };
-      });
+    if (!sb) {
+      resetLocalToGuest();
+      applySession(null);
+      notifyAccount("SIGNED_OUT");
+      return { ok: true };
+    }
+    try {
+      if (canSyncToCurrentAccount() && syncEnabled) {
+        syncDirty = true;
+        await flushServerSync();
+      }
+      var res = await sb.auth.signOut();
+      if (res && res.error) return authErrorResult(res.error);
+      resetLocalToGuest();
+      applySession(null);
+      notifyAccount("SIGNED_OUT");
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, reason: "offline" };
+    }
   },
 
   checkNicknameAvailable: checkNicknameAvailable,
@@ -702,11 +1035,13 @@ export var DataStore = {
      검증·정규화는 game.js loadProfile이 하고, 여기서는
      로컬 원본을 읽고 쓰며 서버 동기화를 예약한다. */
   loadProfileData: function () {
+    ensureLocalOwnerInitialized();
     var data = readJSON(PROFILE_KEY);
     if (data && !lastProfile) lastProfile = data;
     return data;
   },
   saveProfileData: function (profile) {
+    stampLocalOwner(profile);
     lastProfile = profile;
     writeRaw(PROFILE_KEY, JSON.stringify(profile));
     scheduleServerSync();
@@ -716,9 +1051,11 @@ export var DataStore = {
      저장분은 JSON 한 덩어리다. 버전 변환·검증은 game.js
      loadSave가 하고, 여기서는 원본을 주고받는다. */
   loadSaveRaw: function () {
+    ensureLocalOwnerInitialized();
     return readRaw(SAVE_KEY);
   },
   saveSaveData: function (data) {
+    stampLocalOwner(data);
     lastSaveData = data;
     writeRaw(SAVE_KEY, JSON.stringify(data));
     scheduleServerSync();
@@ -726,6 +1063,7 @@ export var DataStore = {
   /* 저장분이 깨졌을 때 로컬만 지우는 용도 (서버 기록은 유지) */
   removeSaveData: function () {
     removeRaw(SAVE_KEY);
+    lastSaveData = null;
   },
   /* 데이터 초기화: 로컬 + 서버 saves 행 삭제.
      닉네임·랭킹 기록(profiles/rankings)은 남는다.
@@ -734,11 +1072,14 @@ export var DataStore = {
     removeRaw(SAVE_KEY);
     lastSaveData = null;
     var sb = getClient();
-    if (!sb || account.mode !== "linked") return Promise.resolve(true);
+    /* 다른 계정 소유 로컬을 초기화하는 중이면 현재 로그인 계정의
+       서버 저장을 지우지 않는다. */
+    if (!sb || !canSyncToCurrentAccount()) return Promise.resolve(true);
+    var uid = account.userId;
     return sb
       .from("saves")
       .delete()
-      .eq("user_id", account.userId)
+      .eq("user_id", uid)
       .then(function () {
         return true;
       })
@@ -756,8 +1097,15 @@ export var DataStore = {
   /* 로그인 병합이 끝난 뒤 game.js가 부른다. 그 전에는 서버
      업로드가 막혀 있어 로컬 기록이 서버를 덮지 않는다. */
   enableServerSync: function () {
+    /* 병합 뒤 소유자가 현재 계정과 일치할 때만 연다. 서버 조회
+       실패나 다른 계정 로컬 상태에서는 호출돼도 업로드되지 않는다. */
+    if (!canSyncToCurrentAccount()) {
+      syncEnabled = false;
+      return false;
+    }
     syncEnabled = true;
     if (syncDirty) flushServerSync();
+    return true;
   },
   /* 지금 바로 서버 저장 시도 (랭킹 열기 전, 백그라운드 전환 등) */
   flushServerSync: flushServerSync,
@@ -766,7 +1114,7 @@ export var DataStore = {
      { ok, profileRow, saveData, rankingRow } — 없는 기록은 null. */
   fetchServerData: function () {
     var sb = getClient();
-    if (!sb || account.mode !== "linked")
+    if (!sb || (account.mode !== "linked" && account.mode !== "anon"))
       return Promise.resolve({ ok: false, reason: "guest" });
     var uid = account.userId;
     return Promise.all([
@@ -775,6 +1123,9 @@ export var DataStore = {
       sb.from("rankings").select("*").eq("user_id", uid).maybeSingle(),
     ])
       .then(function (results) {
+        var currentMode = account.mode;
+        if ((currentMode !== "linked" && currentMode !== "anon") || account.userId !== uid)
+          return { ok: false, reason: "account-changed" };
         var prof = results[0],
           save = results[1],
           rank = results[2];
@@ -782,6 +1133,7 @@ export var DataStore = {
           return { ok: false, reason: "error" };
         return {
           ok: true,
+          userId: uid,
           profileRow: prof.data || null,
           saveData:
             save.data && save.data.save_data ? save.data.save_data : null,
