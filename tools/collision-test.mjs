@@ -54,7 +54,7 @@ check("입구 밖 남쪽 경계는 못 넘음", near(p.z, BOUNDS.zMax) && near(p
 p = { x: ENTRANCE.x + 2, z: BOUNDS.zMax + 1 };
 resolveCollisions(p, 0.36, BOUNDS.zMax + 0.8);
 check("입구 통로 밖 옆걸음은 통로 안에서 막힘(순간이동 없음)",
-  near(p.x, ENTRANCE.x + 1.1) && near(p.z, BOUNDS.zMax + 1));
+  near(p.x, ENTRANCE.x + 0.7) && near(p.z, BOUNDS.zMax + 1));
 p = { x: ENTRANCE.x, z: BOUNDS.zMax + 9 };
 resolveCollisions(p, 0.36, BOUNDS.zMax + 1);
 check("입구 통로 끝에서 막힘", near(p.z, BOUNDS.zMax + 2.35));
@@ -113,6 +113,59 @@ setObstacles([]);
 c = makeChar(-3, -1);
 walk(c, -3, -10, 4, 0.14, 600);
 check("직원·손님이 카운터를 통과하지 않음", c.group.position.z >= -3.35);
+
+console.log("[직원 입구 진입 — 확장 전 매장]");
+/* 확장 전: 남쪽이 가까워 입구에서 주방으로 대각선 이동하면 통로 경계와
+   입구 기둥 사이에 끼던 문제(직원 idx 0·5·6·10·11에서 재현)의 회귀 테스트.
+   실제 게임은 통로 가운데를 먼저 경유하지만, 대각선으로 바로 가도
+   끼지 않아야 한다. */
+{
+  const BOUNDS0 = { xMin: -6.05, x: 6.05, zMin: -4.55, zMax: 4.65 };
+  const ENTRANCE0 = { x: 3.9, z: 5.9 };
+  const obstacles0 = [
+    { x: ENTRANCE0.x - 1.25, z: 5.15, r: 0.16 }, /* 입구 기둥 */
+    { x: ENTRANCE0.x + 1.25, z: 5.15, r: 0.16 },
+    { x: -6.08, z: -3.15, r: 0.36 }, /* 화분 */
+    { x: 6.1, z: -4.5, r: 0.36 },
+    { x: 2.3, z: -2.7, r: 0.72 }, /* 초기 테이블 4개 */
+    { x: 5.4, z: -2.7, r: 0.72 },
+    { x: 2.3, z: 0.5, r: 0.72 },
+    { x: 5.4, z: 0.5, r: 0.72 },
+  ];
+  const factory0 = new Function(
+    "clamp", "lerpAngle", "BOUNDS", "ENTRANCE", "getObstacles",
+    "var tableObstacles = getObstacles();" +
+    extract("moveChar") + extract("clampToBounds") + extract("resolveCollisions") +
+    "return { moveChar };",
+  );
+  const world0 = factory0(clamp, lerpAngle, BOUNDS0, ENTRANCE0, () => obstacles0);
+  let allArrived = true;
+  for (let idx = 0; idx < 12; idx++) {
+    const pickup = {
+      x: -4.7 + (idx % 5) * 1.15,
+      z: -2.85 + Math.floor(idx / 5) * 0.95,
+    };
+    /* 고용 직후 위치(입구 밖)에서 주방 대기 자리까지, 게임의 enter 경유
+       방식(통로 가운데 먼저) 그대로 이동시킨다. */
+    const emp = makeChar(ENTRANCE0.x, ENTRANCE0.z + 0.6);
+    let arrived = false;
+    for (let f = 0; f < 60 * 15 && !arrived; f++) {
+      const entering = emp.group.position.z > BOUNDS0.zMax - 0.35;
+      const tx = entering ? ENTRANCE0.x : pickup.x;
+      const tz = entering ? BOUNDS0.zMax - 0.55 : pickup.z;
+      if (world0.moveChar(emp, tx, tz, 3.5, 1 / 60, 0.2) && !entering)
+        arrived = true;
+    }
+    if (!arrived) allArrived = false;
+    /* 대각선으로 바로 가도 기둥에 끼지 않는지 함께 본다 */
+    const direct = makeChar(ENTRANCE0.x, ENTRANCE0.z + 0.6);
+    let directArrived = false;
+    for (let f = 0; f < 60 * 15 && !directArrived; f++)
+      directArrived = world0.moveChar(direct, pickup.x, pickup.z, 3.5, 1 / 60, 0.2);
+    if (!directArrived) allArrived = false;
+  }
+  check("확장 전 매장에서도 직원 12명 전원 입구로 들어와 주방 도착", allArrived);
+}
 
 console.log(`\n결과: ${passed}개 통과, ${failed}개 실패`);
 if (failed) process.exit(1);

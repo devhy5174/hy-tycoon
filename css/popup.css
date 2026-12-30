@@ -187,7 +187,7 @@
   margin-top: 10px;
   width: 100%;
 }
-/* 시작 화면 계정 안내: 게스트 저장 범위와 이메일·구글 연동 진입점 */
+/* 시작 화면 계정 안내: 게스트 저장 범위와 구글 메인·이메일 보조 연동 진입점 */
 .start-account {
   margin-top: 10px;
   padding: 8px 10px;
@@ -207,7 +207,7 @@
   line-height: 1.35;
   word-break: keep-all;
 }
-.start-email-link-btn {
+.account-main-link-btn {
   flex: none;
   font-family: inherit;
   font-size: 13px;
@@ -221,15 +221,43 @@
   border-radius: 999px;
   box-shadow: 0 3px 0 #3a2417;
 }
-.start-email-link-btn:active {
+.account-main-link-btn:active {
   transform: translateY(2px);
   box-shadow: 0 1px 0 #3a2417;
 }
-.start-email-link-btn:disabled {
+.account-main-link-btn:disabled {
   opacity: 0.55;
   cursor: default;
   box-shadow: none;
 }
+.account-main-link-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.account-main-link-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+}
+.account-main-link-icon svg { width: 100%; height: 100%; display: block; }
+.account-secondary-link-btn {
+  flex: none;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  min-height: 34px;
+  padding: 6px 9px;
+  background: transparent;
+  color: #8a6a52;
+  border: none;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.account-secondary-link-btn.hidden { display: none; }
 #rankOverlay {
   z-index: 30;
 }
@@ -1094,7 +1122,7 @@
   line-height: 1.45;
   word-break: keep-all;
 }
-/* 계정 행: 게스트 상태와 이메일·구글 연동 버튼을 한눈에 보이게 */
+/* 계정 행: 게스트 상태와 구글 메인·이메일 보조 연동 버튼을 한눈에 보이게 */
 .settings-account-row {
   align-items: center;
 }
@@ -1123,7 +1151,7 @@
   .policy-doc table { font-size: 13px; }
 }
 
-/* 계정 행의 이메일 연동 버튼 + 옆 동그란 구글 버튼 */
+/* 계정 행의 구글 메인 연동 버튼 */
 .settings-account-btn {
   flex: none;
   min-height: 44px;
@@ -1229,33 +1257,14 @@
   .email-link-card h1 { font-size: 26px; }
 }
 
-/* ---------- 구글 연동 동그란 버튼 ---------- */
-/* 이메일 연동 버튼 옆에 붙는 원형 G 버튼 (시작 화면·설정 공용) */
-.google-round-btn {
-  flex: none;
-  width: 36px;
-  height: 36px;
-  padding: 7px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: #fff;
-  border: 2.5px solid #3a2417;
-  border-radius: 50%;
-  box-shadow: 0 3px 0 #3a2417;
-  cursor: pointer;
-  font-family: inherit;
-}
-.google-round-btn svg { width: 100%; height: 100%; display: block; }
-.google-round-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #3a2417; }
-.google-round-btn.hidden { display: none; }
-/* 설정 계정 행에서는 이메일 버튼 높이에 맞춘다 */
-.google-round-btn-settings { width: 44px; height: 44px; padding: 9px; }
+/* 계정 연동 액션: 구글 메인 버튼과 이메일 보조 버튼 */
 .account-link-actions {
   flex: none;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px 8px;
 }
 /* 구글 연동 팝업: 이메일 팝업 위에 겹쳐 뜬다 */
 #googleLinkOverlay { z-index: 47; }
@@ -1559,19 +1568,13 @@
 }
 .start-account { background: rgba(255, 255, 255, 0.65); border: 1px solid var(--line); }
 .start-guest-notice { color: var(--sub); }
-.start-email-link-btn {
+.account-main-link-btn {
   background: #fff;
   color: var(--logo-red);
   border: 1px solid var(--line);
   box-shadow: 0 2px 6px rgba(96, 61, 37, 0.08);
   font-family: "Paperlogy", "Pretendard Variable", Pretendard, sans-serif;
 }
-.google-round-btn {
-  border: 1px solid var(--line);
-  box-shadow: 0 2px 6px rgba(96, 61, 37, 0.08);
-}
-.google-round-btn:active { transform: translateY(1px); box-shadow: 0 1px 3px rgba(96, 61, 37, 0.08); }
-
 /* 가게 목록 행: 흰 카드 + 1px 선 + 소프트 그림자, 아이콘 링 기존 유지 */
 .shop-row {
   color: var(--ink);
@@ -1776,8 +1779,16 @@
   line-height: 1.5;
   color: var(--sub);
 }
-.grank-guest-notice button {
+/* 구글 메인 연동 버튼 + 이메일 보조 버튼 */
+.grank-guest-actions {
   margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.grank-guest-notice #grankGoogleLinkBtn {
   padding: 7px 16px;
   min-height: 36px;
   border: none;
@@ -1790,4 +1801,17 @@
   cursor: pointer;
   box-shadow: 0 4px 10px rgba(226, 58, 50, 0.28);
 }
-.grank-guest-notice button:active { transform: translateY(1px); }
+.grank-guest-notice #grankGoogleLinkBtn:active { transform: translateY(1px); }
+.grank-guest-notice #grankEmailLinkBtn {
+  padding: 6px 8px;
+  min-height: 34px;
+  border: none;
+  background: transparent;
+  color: var(--sub);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

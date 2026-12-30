@@ -69,6 +69,15 @@ body {
   line-height: 1.1;
   color: #3a2417;
   white-space: nowrap;
+  /* 캐릭터 첫 프레임 전에는 글씨만 먼저 보이지 않게 숨긴다.
+     index.html 인라인 크리티컬 CSS와 같은 규칙이며, game.js가
+     첫 렌더 뒤 #introOverlay에 .intro-ready를 붙이면 나타난다. */
+  opacity: 0;
+  visibility: hidden;
+}
+#introOverlay.intro-ready #introText {
+  opacity: 1;
+  visibility: visible;
 }
 .intro-cursor {
   display: inline-block;
