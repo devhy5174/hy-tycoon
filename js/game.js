@@ -11054,6 +11054,7 @@ async function renderGlobalRank() {
   if (seq !== rankRenderSeq) return; /* 그 사이 다시 열었으면 최신 것만 그림 */
   var list = (res.rows || []).map(function(e) {
     return {
+      userId: e.userId || "",
       nickname: e.nickname, shops: e.shops, sales: e.sales, isMe: false,
       gender: e.gender === "male" ? "male" : "female",
       assetTier: typeof e.assetTier === "number" ? e.assetTier : -1,
@@ -11197,7 +11198,7 @@ function closeMyPage() {
     document.activeElement.blur();
 }
 document.getElementById("myPageBtn").addEventListener("click", openMyPage);
-document.getElementById("startRankBtn").addEventListener("click", openMyPage);
+document.getElementById("startRankBtn").addEventListener("click", openRank);
 document.getElementById("myPageClose").addEventListener("click", closeMyPage);
 document.getElementById("myPageDone").addEventListener("click", closeMyPage);
 myPageOverlay.addEventListener("click", function (e) {
