@@ -1124,10 +1124,20 @@
 }
 /* 계정 행: 게스트 상태와 구글 메인·이메일 보조 연동 버튼을 한눈에 보이게 */
 .settings-account-row {
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
 }
 #setAccountStatus {
-  white-space: pre-line;
+  display: block;
+  font-size: 13px;
+  color: #8a6a52;
+  line-height: 1.45;
+  margin-top: 2px;
+  white-space: normal;
+}
+.account-link-actions {
+  justify-content: flex-start;
 }
 /* 초기화 버튼 */
 .settings-danger {

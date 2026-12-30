@@ -605,12 +605,10 @@
           <!-- 계정: 처음에는 게스트로 바로 플레이하고, 연동은 여기서 선택.
                연동 상태 표시는 DataStore.getAccountState() 값으로 그린다. -->
           <div class="settings-row settings-account-row">
-            <span class="settings-label"
-              >계정<small id="setAccountStatus"
-                >지금은 게스트예요 · 연동하지 않으면 이 브라우저에만
-                저장돼요</small
-              ></span
-            >
+            <div>
+              <span class="settings-label">계정</span>
+              <small id="setAccountStatus">지금은 게스트예요 · 연동하지 않으면 이 브라우저에만 저장돼요</small>
+            </div>
             <span class="account-link-actions">
               <button
                 class="ghost-btn settings-account-btn"
